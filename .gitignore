@@ -1,0 +1,46 @@
+# Secrets & local environment
+.env
+.env.*
+*.env
+!.env.example
+*.pem
+*.key
+
+# Databases, dumps & backups
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.bak
+*.dump
+*.jsonl
+
+# Local runtime & household data (keep only .gitkeep and example_* fixtures)
+data/*
+!data/.gitkeep
+!data/example_*
+
+# Agent / internal notes
+.memory-bank/
+
+# Python, test & build caches
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.coverage
+coverage*.xml
+coverage*.json
+*.egg-info/
+dist/
+build/
+
+# Logs & OS artifacts
+*.log
+.DS_Store
+Thumbs.db

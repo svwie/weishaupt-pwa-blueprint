@@ -1,0 +1,23 @@
+# Exclude VCS, secrets, local state, caches, and non-runtime directories from Docker build context
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+data/
+*.pem
+*.db
+*.db-wal
+*.db-shm
+.venv/
+venv/
+.pytest_cache/
+.memory-bank/
+tests/
+scripts/
+docs/
+design/
+.DS_Store
+**/__pycache__/
+*.pyc
+*.pyo

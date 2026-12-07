@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 512 512" style="display:block;">
+  <defs>
+    <!-- Background Gradient: Deep Apple Charcoal / Slate -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1f2128"/>
+      <stop offset="50%" stop-color="#14151a"/>
+      <stop offset="100%" stop-color="#0a0b0e"/>
+    </linearGradient>
+
+    <!-- Warm Ambient Flame Glow -->
+    <radialGradient id="ambientGlow" cx="50%" cy="58%" r="48%">
+      <stop offset="0%" stop-color="#ff7a00" stop-opacity="0.32"/>
+      <stop offset="45%" stop-color="#ff3b00" stop-opacity="0.12"/>
+      <stop offset="85%" stop-color="#ff1a00" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#0a0b0e" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Outer Flame Body Gradient (Yellow -> Vivid Orange -> Crimson) -->
+    <linearGradient id="flameGrad" x1="50%" y1="8%" x2="50%" y2="92%">
+      <stop offset="0%" stop-color="#ffea60"/>
+      <stop offset="22%" stop-color="#ff9800"/>
+      <stop offset="58%" stop-color="#ff3d00"/>
+      <stop offset="100%" stop-color="#c62828"/>
+    </linearGradient>
+
+    <!-- Inner Core Heat Gradient (White-hot -> Pale Amber) -->
+    <linearGradient id="coreGrad" x1="50%" y1="20%" x2="50%" y2="92%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="35%" stop-color="#fff8e7"/>
+      <stop offset="75%" stop-color="#ffd180"/>
+      <stop offset="100%" stop-color="#ff9100"/>
+    </linearGradient>
+
+    <!-- Subtle Edge Glint -->
+    <linearGradient id="edgeGlint" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Soft Flame Blur / Bloom -->
+    <filter id="flameBloom" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+  </defs>
+
+  <!-- Full-bleed dark canvas -->
+  <rect width="512" height="512" fill="url(#bgGrad)"/>
+
+  <!-- Subtle Apple-style 1px Inner Highlight -->
+  <rect x="1" y="1" width="510" height="510" fill="none" stroke="url(#edgeGlint)" stroke-width="2"/>
+
+  <!-- Radial Heat Glow -->
+  <circle cx="256" cy="295" r="215" fill="url(#ambientGlow)"/>
+
+  <!-- Flame Group scaled and positioned -->
+  <g transform="translate(256, 270.0) scale(1.0) translate(-256, -260)" filter="url(#flameBloom)">
+    <!-- Primary Outer Flame Teardrop & Tongue -->
+    <path d="M266 74 C266 74 382 178 382 298 C382 376 322 438 252 438 C182 438 126 376 126 298 C126 238 162 184 196 156 C190 190 208 220 230 232 C212 174 234 114 266 74 Z"
+          fill="url(#flameGrad)"/>
+
+    <!-- Dynamic Flame Accent Curl (Right Swirl) -->
+    <path d="M260 170 C280 215 315 245 320 295 C323 325 310 355 290 375 C310 350 318 315 312 285 C306 250 280 220 260 170 Z"
+          fill="#ffea60" fill-opacity="0.45"/>
+
+    <!-- White-Hot Inner Flame Core -->
+    <path d="M252 238 C252 238 312 288 312 346 C312 388 284 418 250 418 C216 418 188 388 188 346 C188 308 216 270 252 238 Z"
+          fill="url(#coreGrad)" fill-opacity="0.96"/>
+
+    <!-- Small Brilliant Center Spark -->
+    <ellipse cx="250" cy="360" rx="24" ry="38" fill="#ffffff" fill-opacity="0.85"/>
+  </g>
+</svg>

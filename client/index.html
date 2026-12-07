@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Heizung" />
+  <meta name="color-scheme" content="light dark" />
+  <meta id="meta-theme-color-light" name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f7" />
+  <meta id="meta-theme-color-dark" name="theme-color" media="(prefers-color-scheme: dark)" content="#1c1c1e" />
+  <meta id="meta-theme-color" name="theme-color" content="#f2f2f7" />
+  <title>Weishaupt WEM • Smart Heating</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/icons/favicon-16x16.png" />
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/weishaupt-flame.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png" />
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/assets/vendor/uPlot.min.css" />
+  <link rel="stylesheet" href="/assets/app.css?v=37" />
+  <script src="/assets/theme-init.js?v=37"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- macOS Safari Translucent Sidebar (>= 900px) -->
+    <aside class="desktop-sidebar glass-chrome" aria-label="Seitenleiste">
+      <div>
+        <div class="sidebar-brand">
+          <div class="brand-title">Heizung</div>
+          <div class="card-subtitle">Weishaupt WTC-GW</div>
+          <div class="brand-meta">
+            <span id="sb-status-dot" class="live-dot is-online" aria-hidden="true"></span>
+            <span id="sb-status-text">Online · 15 kW</span>
+          </div>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Hauptnavigation Desktop">
+          <button type="button" class="sidebar-item is-active" data-tab="dashboard" aria-current="page">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+            <span>Übersicht</span>
+          </button>
+          <button type="button" class="sidebar-item" data-tab="circuits">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c4-1 7-4 10-8s5-5 8-6"/><circle cx="15" cy="9" r="2.2"/><path d="M3 21h18"/></svg>
+            <span>Heizkurve</span>
+          </button>
+          <button type="button" class="sidebar-item" data-tab="analytics">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+            <span>Analyse</span>
+          </button>
+          <button type="button" class="sidebar-item" data-tab="diagnostics">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+            <span>Diagnose</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-mini-telemetry">
+          <div class="sidebar-mini-row"><span>Brenner</span><strong id="sb-burner">–</strong></div>
+          <div class="sidebar-mini-row"><span>Vor- / Rücklauf</span><strong id="sb-vlrl">–</strong></div>
+          <div class="sidebar-mini-row"><span>Anlagendruck</span><strong id="sb-press">–</strong></div>
+        </div>
+        <div class="sidebar-actions">
+          <button id="sb-poll-btn" type="button" class="sidebar-action-btn" data-action="poll" title="Jetzt aktualisieren" aria-label="Jetzt aktualisieren">
+            <svg id="sb-poll-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            <span>Abruf</span>
+          </button>
+          <button id="sb-admin-btn" type="button" class="sidebar-action-btn" data-action="admin" title="Berechtigungsstatus / Admin-PIN" aria-label="Berechtigungsstatus / Admin-PIN">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span id="sb-role-label">Haushalt</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Fixed Apple HIG Liquid Glass Mobile Header (< 900px) -->
+    <header class="mobile-header glass-chrome">
+      <div class="mobile-header-inner">
+        <div class="brand-title-wrap">
+          <h1 class="brand-title" id="hdr-title">Übersicht</h1>
+          <div class="brand-meta">
+            <span id="hdr-status-dot" class="live-dot is-online" aria-hidden="true"></span>
+            <span id="hdr-online-pill" class="is-online">Online</span>
+            <span aria-hidden="true">·</span>
+            <span id="hdr-subtitle">WTC-GW • 15 kW</span>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button id="btn-poll-now" type="button" class="icon-btn" data-action="poll" title="Jetzt aktualisieren" aria-label="Jetzt aktualisieren">
+            <svg id="icon-sync" width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>
+            </svg>
+          </button>
+          <button id="btn-admin-badge" type="button" class="icon-btn" data-action="admin" title="Berechtigungsstatus / Admin-PIN" aria-label="Berechtigungsstatus / Admin-PIN">
+            <svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            <span id="hdr-role-label" class="visually-hidden">Haushalt</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="main-content">
+
+      <!-- ================================================================= -->
+      <!-- VIEW 1: ÜBERSICHT (Status-Strip, Thermal Dial, 2x2 KPIs, Hydraulik) -->
+      <!-- ================================================================= -->
+      <section id="view-dashboard" class="tab-view view-section is-active">
+        <div class="desktop-view-head">
+          <div>
+            <h2>Übersicht</h2>
+            <p id="desk-sub">WTC-GW 15 kW · Witterungsgeführt · Lade Messwerte …</p>
+          </div>
+          <span id="desk-condensing-pill" class="pill pill-neutral">–</span>
+        </div>
+
+        <!-- Quiet System Status Strip (slim 1-line when nominal; expands on warning/error) -->
+        <div id="dash-system-status-banner" class="status-strip" role="status">
+          <div class="status-strip-main">
+            <span id="dash-status-icon-wrap" class="status-icon-circle" aria-hidden="true">
+              <svg id="dash-status-icon-ok" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              <svg id="dash-status-icon-warn" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" hidden><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              <svg id="dash-status-icon-err" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" hidden><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            </span>
+            <div class="status-copy">
+              <div class="status-headline-row">
+                <span id="dash-status-title" class="status-headline">✓ Alles optimal</span>
+                <span id="dash-status-badge" class="pill pill-neutral" hidden>OK</span>
+                <span id="dash-status-module" class="status-module" hidden>System</span>
+              </div>
+              <p id="dash-status-hint" class="status-detail" hidden>Kessel und Hydraulik im Normbereich.</p>
+            </div>
+          </div>
+          <button id="btn-ack-warning" type="button" class="btn-secondary btn-ack" title="Warnung quittieren / stummschalten" hidden>Quittieren</button>
+        </div>
+
+        <div class="overview-grid">
+          <!-- Left Column: Hero Thermostat & Operating Mode -->
+          <div class="card hero-card">
+            <div class="hero-top">
+              <div class="card-title-row">
+                <h2 class="card-title">Raumtemperatur</h2>
+                <button type="button" data-help-topic="hk1_control" aria-label="Hilfe zu Heizkreis 1 und Betriebsmodi" class="info-btn help-trigger-btn" title="Erklärung zu Raumtemperatur und Modi">ⓘ</button>
+              </div>
+              <span class="card-subtitle">HK1 · <span id="dash-hk1-status-pill">Witterungsgeführt</span></span>
+            </div>
+
+            <div id="dial-touch-surface" class="dial-stage" role="slider" tabindex="0"
+              aria-valuemin="16" aria-valuemax="25" aria-valuenow="21.0" aria-valuetext="21,0 Grad Celsius" aria-label="Raum-Solltemperatur">
+              <div class="dial-aura" id="hero-ambient-glow" aria-hidden="true"></div>
+              <svg class="dial-svg" viewBox="0 0 180 180" aria-hidden="true">
+                <defs>
+                  <linearGradient id="dialThermalGrad" gradientUnits="userSpaceOnUse" x1="22" y1="130" x2="158" y2="130">
+                    <stop id="dialGradCool" offset="0%" stop-color="#0066cc"/>
+                    <stop id="dialGradWarm" offset="54%" stop-color="#ea580c"/>
+                    <stop id="dialGradHot" offset="100%" stop-color="#dc2626"/>
+                  </linearGradient>
+                </defs>
+                <path class="dial-track-arc" d="M 36.26 143.74 A 76 76 0 1 1 143.74 143.74" fill="none" stroke="var(--surface-3)" stroke-width="9.5" stroke-linecap="round"/>
+                <path id="tempGaugeGhostArc" d="" fill="none" stroke="var(--text-tertiary)" stroke-width="4" stroke-linecap="round" opacity="0"/>
+                <path id="tempGaugeArc" d="" fill="none" stroke="url(#dialThermalGrad)" stroke-width="10" stroke-linecap="round"/>
+                <circle id="tempGaugeGhostDot" cx="90" cy="14" r="4" fill="var(--text-secondary)" opacity="0"/>
+                <circle id="tempGaugeThumb" cx="90" cy="14" r="8.5" fill="#ffffff" stroke="#ea580c" stroke-width="3"/>
+              </svg>
+              <div class="dial-center">
+                <span class="dial-kicker">Raum · Soll</span>
+                <div class="dial-reading">
+                  <span id="targetTempVal" class="dial-num">–</span>
+                  <span class="dial-deg">°C</span>
+                </div>
+                <div id="dash-hero-flame-status" class="dial-burner-line">
+                  <svg id="dash-hero-flame-icon" class="dial-flame-svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="M12.5 2.2c.6 3.1 2.9 5.3 4.8 7.5 1.8 2.1 2.7 4 2.7 6.3a8 8 0 1 1-16 0c0-2.5 1.3-4.9 3-6.7.2 1.7 1.1 2.8 2.1 3.1-.3-2.5.7-6.6 3.4-10.2z"/></svg>
+                  <span id="dash-hero-flame-text">Bereitschaft</span>
+                </div>
+                <span id="dash-hk1-vorlauf-sub" class="dial-sub-vl">VL –° · Soll –°</span>
+              </div>
+            </div>
+
+            <div class="stepper-row">
+              <button id="tempMinus" type="button" class="stepper-circle" aria-label="Raumsolltemperatur senken">
+                <svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button>
+              <span class="stepper-hint">0,5 °C Schritte · 16–25 °C</span>
+              <button id="tempPlus" type="button" class="stepper-circle" aria-label="Raumsolltemperatur erhöhen">
+                <svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button>
+            </div>
+
+            <div id="confirm-bar" class="confirm-bar" hidden>
+              <button id="btn-cancel-room-temp" type="button" class="btn-secondary" hidden>Abbrechen</button>
+              <button id="btn-apply-room-temp" type="button" class="btn-primary btn-apply-grow" hidden>Übernehmen</button>
+            </div>
+
+            <div class="segmented" role="group" aria-label="Betriebsart Heizkreis 1">
+              <button type="button" data-mode="auto" class="mode-btn seg-btn is-active" aria-pressed="true">
+                <span>Auto</span>
+                <small>Zeitprog. 1</small>
+              </button>
+              <button type="button" data-mode="komfort" class="mode-btn seg-btn" aria-pressed="false">
+                <span>Komfort</span>
+                <small id="lbl-mode-komfort">– °C</small>
+              </button>
+              <button type="button" data-mode="normal" class="mode-btn seg-btn" aria-pressed="false">
+                <span>Normal</span>
+                <small id="lbl-mode-normal">– °C</small>
+              </button>
+              <button type="button" data-mode="eco" class="mode-btn seg-btn" aria-pressed="false">
+                <span>Absenk</span>
+                <small id="lbl-mode-absenk">– °C</small>
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Column: 2x2 KPI Widgets + Interactive 4-Node Hydraulics -->
+          <div class="overview-right-stack">
+            <div class="widget-grid">
+              <!-- Widget 1: Warmwasser (DHW) -->
+              <article class="widget">
+                <div class="widget-head">
+                  <h2 class="widget-label">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--water-graphic)" stroke-width="2.2" aria-hidden="true"><path d="M12 2.7 17.7 8.4a8 8 0 1 1-11.4 0z"/></svg>
+                    <span>Warmwasser</span>
+                  </h2>
+                  <button type="button" data-help-topic="warmwasser" aria-label="Hilfe zu Warmwasserspeicher und 1x WW-Push" class="info-btn help-trigger-btn" title="Hilfe zu Warmwasser">ⓘ</button>
+                </div>
+                <div class="widget-body">
+                  <div class="widget-body-main">
+                    <div class="widget-metric">
+                      <span id="dash-ww-ist" class="widget-num">–</span>
+                      <span class="widget-unit tone-water">°C</span>
+                    </div>
+                    <div class="widget-meta">
+                      <span>Soll <strong id="dash-ww-soll" class="widget-meta-strong">–</strong> °C</span>
+                      <span aria-hidden="true">·</span>
+                      <span id="dash-ww-status-text" class="widget-status tone-muted">–</span>
+                    </div>
+                  </div>
+                  <div class="dhw-tank" title="Speicherfüllstand" aria-hidden="true">
+                    <div id="dash-ww-bar" class="dhw-tank-fill" style="height: 0%;"></div>
+                  </div>
+                </div>
+                <button id="dhwBoostBtn" type="button" class="widget-foot-action" aria-haspopup="dialog">
+                  <span class="widget-foot-action-lead">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                    <span id="dhwBoostLabel">1× WW-Push</span>
+                  </span>
+                  <span id="dhwBoostChev" class="widget-foot-action-chev" aria-hidden="true">›</span>
+                </button>
+              </article>
+
+              <!-- Widget 2: Außen (0 help buttons by ADR 0003) -->
+              <article id="widget-outdoor" data-widget="outdoor" class="widget">
+                <div class="widget-head">
+                  <h2 class="widget-label">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
+                    <span>Außen</span>
+                  </h2>
+                  <span class="widget-subtitle" title="Außentemperatur (Witterungsfühler)">Fühler</span>
+                </div>
+                <div class="widget-body-stack">
+                  <div class="widget-metric">
+                    <span id="dash-outdoor-temp" class="widget-num">–</span>
+                    <span class="widget-unit">°C</span>
+                  </div>
+                  <div id="dash-sowi-label" class="widget-meta widget-status tone-muted">–</div>
+                </div>
+                <div class="widget-foot">
+                  <span>Anforderung HZ</span>
+                  <strong id="dash-hz-demand" class="widget-meta-strong widget-nowrap">– °C</strong>
+                </div>
+              </article>
+
+              <!-- Widget 3: Brenner & Modulation -->
+              <article class="widget">
+                <div class="widget-head">
+                  <h2 class="widget-label">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--heat-graphic)" stroke-width="2.2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                    <span>Brenner</span>
+                  </h2>
+                  <button type="button" data-help-topic="modulation" aria-label="Hilfe zu Brenner-Modulation und Brennwert" class="info-btn help-trigger-btn" title="Hilfe zu Modulation">ⓘ</button>
+                </div>
+                <div class="widget-body-stack">
+                  <span id="dash-maint-pill" class="pill pill-warn widget-maint-pill" hidden>Wartung fällig</span>
+                  <div class="widget-body widget-body-baseline">
+                    <div id="dash-modulation-val" class="widget-metric">
+                      <span class="widget-num" data-mod-num>–</span><span class="widget-unit">%</span>
+                    </div>
+                    <span id="dash-power-kw" class="widget-meta widget-nowrap">– / 15 kW</span>
+                  </div>
+                  <div class="meter-track meter-track-spaced">
+                    <div id="dash-modulation-bar" class="meter-fill is-heat" style="width: 0%;"></div>
+                  </div>
+                  <div class="widget-meta widget-meta-split">
+                    <span>SCOT aktiv</span>
+                    <span>Abgas <strong id="dash-flue-temp" class="widget-meta-strong">– °C</strong></span>
+                  </div>
+                </div>
+                <div class="widget-foot">
+                  <span id="dash-burner-phase" class="widget-foot-truncate">–</span>
+                </div>
+              </article>
+
+              <!-- Widget 4: Anlagendruck -->
+              <article class="widget">
+                <div class="widget-head">
+                  <h2 class="widget-label">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12 16 8"/></svg>
+                    <span>Druck</span>
+                  </h2>
+                  <button type="button" data-help-topic="anlagendruck" aria-label="Hilfe zu Anlagendruck" class="info-btn help-trigger-btn" title="Hilfe zu Anlagendruck">ⓘ</button>
+                </div>
+                <div class="widget-body-stack">
+                  <div class="widget-metric">
+                    <span id="dash-pressure" class="widget-num">–</span>
+                    <span class="widget-unit">bar</span>
+                  </div>
+                  <div id="dash-pressure-bar" class="pressure-zones pressure-zones-spaced">
+                    <div id="dash-pressure-marker" class="pressure-marker is-ok" style="left: 50%;" hidden></div>
+                  </div>
+                </div>
+                <div class="widget-foot widget-foot-wrap">
+                  <span class="widget-foot-status tone-ok">
+                    <span aria-hidden="true">●</span>
+                    <span id="dash-pressure-status">–</span>
+                  </span>
+                  <span id="dash-pressure-range" class="tone-muted">Optimal · 1,50–1,85 bar</span>
+                </div>
+              </article>
+            </div>
+
+            <!-- Interactive 4-Node Hydraulic Flow Schematic + Inline Inspector -->
+            <article class="card hyd-card">
+              <div class="card-head hyd-card-head">
+                <div class="card-title-group">
+                  <div class="card-title-row">
+                    <h2 class="card-title">Hydraulischer Fluss</h2>
+                    <button type="button" data-help-topic="hydraulik_spreizung" aria-label="Hilfe zu Hydraulischer Spreizung und Weichen-Effizienz" class="info-btn help-trigger-btn" title="Hilfe zu Hydraulik">ⓘ</button>
+                  </div>
+                  <span class="card-subtitle">Knoten antippen für Detailwerte</span>
+                </div>
+                <span id="dash-condensing-badge" class="pill pill-neutral">
+                  <span id="dash-condensing-text">–</span>
+                </span>
+              </div>
+
+              <div class="hyd-svg-wrap">
+                <svg class="hyd-svg" viewBox="0 0 350 254" role="img" aria-label="Interaktives Hydraulikschema: WTC Kessel, Hydraulische Weiche, Heizkreis 1, Warmwasser und Rücklauf">
+                  <!-- Return Line (drawn behind foreground WW pipe for clean crossing bridge) -->
+                  <path id="hyd-pipe-rl" class="hyd-pipe" d="M 238 84 H 230 V 230 H 52 V 208" fill="none" stroke="var(--ok-graphic)" stroke-width="3" stroke-dasharray="6 4" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path id="hyd-pipe-rl-arrow" class="hyd-pipe-arrow" d="M 47.5 213 L 52 207.5 L 56.5 213" fill="none" stroke="var(--ok-graphic)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <rect id="hyd-rl-chip" x="62" y="216" width="228" height="28" rx="14" fill="var(--surface-1)" stroke="var(--ok-graphic)" stroke-width="1.3"/>
+                  <text id="dash-dewpoint-note" x="176" y="234" text-anchor="middle" font-size="11.5" font-weight="650" fill="var(--ok)">RL –</text>
+
+                  <!-- Flow Pipes (Kessel -> Weiche -> HK1 / WW with crossing bridge halo) -->
+                  <path id="hyd-pipe-kessel" class="hyd-pipe" d="M 116 54 H 130" fill="none" stroke="var(--heat-graphic)" stroke-width="3.5" stroke-linecap="round"/>
+                  <path id="hyd-pipe-kessel-arrow" class="hyd-pipe-arrow" d="M 125.5 49.5 L 130.5 54 L 125.5 58.5" fill="none" stroke="var(--heat-graphic)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+                  <path id="hyd-pipe-hk1" class="hyd-pipe" d="M 222 52 H 236" fill="none" stroke="var(--heat-graphic)" stroke-width="3.2" stroke-linecap="round"/>
+                  <path id="hyd-pipe-hk1-arrow" class="hyd-pipe-arrow" d="M 231.5 48 L 236.5 52 L 231.5 56" fill="none" stroke="var(--heat-graphic)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+                  <path d="M 223 158 H 237" fill="none" stroke="var(--surface-1)" stroke-width="8" stroke-linecap="butt"/>
+                  <path id="hyd-pipe-ww" class="hyd-pipe" d="M 222 158 H 236" fill="none" stroke="var(--water-graphic)" stroke-width="3.2" stroke-linecap="round"/>
+                  <path id="hyd-pipe-ww-arrow" class="hyd-pipe-arrow" d="M 231.5 154 L 236.5 158 L 231.5 162" fill="none" stroke="var(--water-graphic)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+                  <!-- Node 1: WTC Kessel -->
+                  <g class="hyd-node is-active" data-hyd-node="kessel" tabindex="0" role="button" aria-pressed="true" aria-label="WTC Kessel Details anzeigen">
+                    <rect class="hyd-node-box" x="2" y="10" width="114" height="194" rx="16"/>
+                    <text x="10" y="30" font-size="11.5" font-weight="700" fill="var(--text-secondary)">WTC KESSEL</text>
+                    <text id="dash-vorlauf" x="10" y="58" font-size="18.5" font-weight="700" fill="var(--text-primary)">–</text>
+                    <text id="fn-kessel-mod" x="10" y="78" font-size="11.5" font-weight="600" fill="var(--text-secondary)">–</text>
+                    <line x1="10" y1="95" x2="108" y2="95" stroke="var(--hairline)"/>
+                    <text id="fn-kessel-abgas" x="10" y="118" font-size="11.5" font-weight="600" fill="var(--text-secondary)">Abgas –</text>
+                    <text x="10" y="152" font-size="11.5" fill="var(--text-secondary)">Rücklauf</text>
+                    <text id="dash-ruecklauf" x="10" y="176" font-size="16" font-weight="700" fill="var(--ok)">–</text>
+                  </g>
+
+                  <!-- Node 2: Hydraulische Weiche -->
+                  <g class="hyd-node" data-hyd-node="weiche" tabindex="0" role="button" aria-pressed="false" aria-label="Hydraulische Weiche Details anzeigen">
+                    <rect class="hyd-node-box" x="132" y="22" width="90" height="170" rx="16"/>
+                    <text x="177" y="44" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--text-secondary)">WEICHE</text>
+                    <text id="dash-weiche-badge" x="177" y="73" text-anchor="middle" font-size="16" font-weight="700" fill="var(--text-primary)">–</text>
+                    <text id="fn-weiche-st" x="177" y="93" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text-secondary)">–</text>
+                    <line x1="142" y1="108" x2="212" y2="108" stroke="var(--hairline)"/>
+                    <text x="177" y="128" text-anchor="middle" font-size="11.5" fill="var(--text-secondary)">Druck</text>
+                    <text id="fn-weiche-p" x="177" y="148" text-anchor="middle" font-size="13.5" font-weight="700" fill="var(--text-primary)">–</text>
+                    <text id="fn-weiche-pump" x="177" y="170" text-anchor="middle" font-size="11.5" fill="var(--text-secondary)">Pumpe –</text>
+                  </g>
+
+                  <!-- Node 3: Heizkreis 1 (HK1) -->
+                  <g class="hyd-node" data-hyd-node="hk1" tabindex="0" role="button" aria-pressed="false" aria-label="Heizkreis 1 Details anzeigen">
+                    <rect class="hyd-node-box" x="238" y="10" width="110" height="90" rx="16"/>
+                    <text x="246" y="30" font-size="11.5" font-weight="700" fill="var(--text-secondary)">HK 1</text>
+                    <text id="fn-hk1-vl" x="246" y="59" font-size="18.5" font-weight="700" fill="var(--text-primary)">–</text>
+                    <text id="fn-hk1-sub" x="246" y="81" font-size="11.5" fill="var(--text-secondary)">Soll –</text>
+                  </g>
+
+                  <!-- Node 4: Warmwasser (WW) -->
+                  <g class="hyd-node" data-hyd-node="ww" tabindex="0" role="button" aria-pressed="false" aria-label="Warmwasser Details anzeigen">
+                    <rect class="hyd-node-box" x="238" y="114" width="110" height="90" rx="16"/>
+                    <text x="246" y="134" font-size="11.5" font-weight="700" fill="var(--text-secondary)">WARMWASSER</text>
+                    <text id="fn-ww-ist" x="246" y="163" font-size="18.5" font-weight="700" fill="var(--water)">–</text>
+                    <text id="fn-ww-sub" x="246" y="185" font-size="11.5" fill="var(--text-secondary)">Soll –</text>
+                  </g>
+                </svg>
+              </div>
+
+              <!-- Compact Inline Node Inspector -->
+              <div id="hyd-inspector" class="hyd-inspector" aria-live="polite"></div>
+
+              <!-- Permanent 1-line Hydraulics Footer (keeps ΔT, Pump, Flow & Help always visible) -->
+              <div class="hyd-meta-foot">
+                <span class="hyd-meta-item">
+                  <strong id="dash-spread-badge">ΔT: –</strong>
+                </span>
+                <span class="hyd-meta-item">
+                  <span>Pumpe</span>
+                  <strong id="dash-pump-pct">–</strong>
+                  <button type="button" data-help-topic="umwaelzpumpe" aria-label="Hilfe zu Umwälzpumpe und Durchfluss" class="info-btn help-trigger-btn" title="Hilfe zur Pumpe">ⓘ</button>
+                </span>
+                <span class="hyd-meta-item">
+                  <span>Fluss</span>
+                  <strong id="dash-flow-lh">–</strong>
+                </span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+    <!-- ================================================================= -->
+    <!-- VIEW 2: HEIZKURVE & ZEITPROGRAMM (HK1, Zeitprogramm, Rollback)    -->
+    <!-- ================================================================= -->
+    <section id="view-circuits" class="tab-view view-section" hidden>
+      <div class="desktop-view-header">
+        <div>
+          <h2>Heizkurve &amp; Zeitprogramm</h2>
+          <p>Heizkreis 1 · Witterungsgeführte Vorlaufregelung · Zeitprogramm 1</p>
+        </div>
+        <span id="hk1-desk-vl" class="pill pill-accent">Vorlauf Ist –° / Soll – °C</span>
+      </div>
+
+      <div class="split-two">
+        <!-- Effective Zeitprogramm (derived from telemetry, read-only, no bus access) -->
+        <article id="schedule-card" class="card sched-card">
+          <div class="card-head sched-card-head">
+            <div class="card-title-group">
+              <h2 class="card-title">Zeitprogramm</h2>
+              <span id="sched-subtitle" class="card-subtitle">Aus Messdaten abgeleitet</span>
+            </div>
+            <div class="segmented sched-switch" role="tablist" aria-label="Zeitprogramm Kreis">
+              <button id="tab-sched-hk1" type="button" role="tab" class="sched-tab seg-btn is-active" data-circuit="hk1" aria-selected="true" aria-controls="sched-week" tabindex="0">Heizung</button>
+              <button id="tab-sched-ww" type="button" role="tab" class="sched-tab seg-btn" data-circuit="ww" aria-selected="false" aria-controls="sched-week" tabindex="-1">Warmwasser</button>
+            </div>
+          </div>
+          <div id="sched-next" class="sched-next" aria-live="polite"></div>
+          <div id="sched-week" class="sched-week sched-list" role="tabpanel" aria-labelledby="tab-sched-hk1" aria-label="Wochenübersicht der Schaltzeiten"></div>
+          <div id="sched-legend" class="sched-legend"></div>
+          <p class="card-subtitle sched-footnote">
+            Schaltzeiten werden am Bedienteil der Heizung eingestellt (15-Minuten-Schritte). Änderungen erscheinen hier automatisch, sobald der betreffende Tag gelaufen ist; gleich geplante Tage werden mit übernommen.
+          </p>
+        </article>
+
+        <!-- Right Column: Visual Heizkennlinie HK1 + Sollwert-Register/Rollback -->
+        <div class="circuits-right-stack">
+          <article class="card">
+            <div class="card-head curve-card-head">
+              <div class="card-title-group">
+                <div class="card-title-row">
+                  <h2 class="card-title">Heizkennlinie HK1</h2>
+                  <button type="button" data-help-topic="heizkennlinie" aria-label="Hilfe zu Heizkennlinie HK1"
+                    class="info-btn help-trigger-btn" title="Hilfe zur Heizkennlinie">ⓘ</button>
+                </div>
+                <span id="hk1-card-subtitle" class="card-subtitle">Witterungsgeführte Vorlaufregelung · Zeitprogramm 1</span>
+              </div>
+              <div class="curve-vl-readout">
+                <span class="curve-vl-label">Vorlauf Ist / Soll</span>
+                <span id="hk1-card-vl" class="curve-vl-val">– / – °C</span>
+              </div>
+            </div>
+
+            <div class="curve-op-bar">
+              <span class="curve-op-meta">
+                <span>Betriebspunkt</span>
+                <span class="curve-op-vals">
+                  <span id="telemetry-out" class="curve-op-out">Ta: – °C</span>
+                  <span class="curve-op-arrow" aria-hidden="true">→</span>
+                  <span id="telemetry-flow" class="curve-op-flow">Tv: – °C</span>
+                </span>
+              </span>
+              <span class="pill pill-neutral">Admin-geschützt</span>
+            </div>
+
+            <!-- Segmented Preset Switcher: Komfort | Normal | Absenk -->
+            <div class="segmented curve-preset-seg" role="group" aria-label="Heizkurven Preset">
+              <button type="button" data-curve-preset="komfort" class="curve-preset-btn seg-btn" aria-pressed="false">
+                <span class="curve-preset-title">
+                  <span>Komfort</span>
+                  <span id="badge-curve-komfort-active" class="curve-active-dot is-hidden" title="Aktiver Kesselmodus" hidden></span>
+                </span>
+                <small id="badge-curve-komfort-tv">–</small>
+              </button>
+              <button type="button" data-curve-preset="normal" class="curve-preset-btn seg-btn is-active" aria-pressed="true">
+                <span class="curve-preset-title">
+                  <span>Normal</span>
+                  <span id="badge-curve-normal-active" class="curve-active-dot is-hidden" title="Aktiver Kesselmodus" hidden></span>
+                </span>
+                <small id="badge-curve-normal-tv">–</small>
+              </button>
+              <button type="button" data-curve-preset="absenk" class="curve-preset-btn seg-btn" aria-pressed="false">
+                <span class="curve-preset-title">
+                  <span>Absenk</span>
+                  <span id="badge-curve-absenk-active" class="curve-active-dot is-hidden" title="Aktiver Kesselmodus" hidden></span>
+                </span>
+                <small id="badge-curve-absenk-tv">–</small>
+              </button>
+            </div>
+
+            <!-- Clean SVG Heating Curve with synchronized explicit stop-color gradient -->
+            <div class="curve-stage">
+              <svg id="curve-svg" class="curve-svg" role="img" aria-label="Heizkennlinie HK1 Vorlauftemperatur in Abhängigkeit der Außentemperatur" viewBox="0 0 340 205">
+                <defs>
+                  <linearGradient id="curveGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop id="curveGradTop" offset="0%" stop-color="#409cff" stop-opacity="0.24"></stop>
+                    <stop id="curveGradBot" offset="100%" stop-color="#409cff" stop-opacity="0.0"></stop>
+                  </linearGradient>
+                </defs>
+                <!-- Horizontal Apple-style Hairline Grid (x=40..328, y=18..178) -->
+                <g stroke="var(--hairline)" stroke-width="1">
+                  <line x1="40" y1="18" x2="328" y2="18"></line>
+                  <line x1="40" y1="50" x2="328" y2="50"></line>
+                  <line x1="40" y1="82" x2="328" y2="82"></line>
+                  <line x1="40" y1="114" x2="328" y2="114"></line>
+                  <line x1="40" y1="146" x2="328" y2="146"></line>
+                  <line x1="40" y1="178" x2="328" y2="178"></line>
+                </g>
+                <!-- 55 °C Condensing Dew-Point Threshold Line -->
+                <line x1="40" y1="82" x2="328" y2="82" stroke="var(--ok-graphic)" stroke-dasharray="4 4" stroke-width="1.2"></line>
+                <text x="326" y="76" text-anchor="end" fill="var(--ok)" font-size="10.5" font-weight="600">55 °C Brennwert-Taupunkt</text>
+                <!-- Axis Labels -->
+                <g fill="var(--text-tertiary)" font-size="10.5" font-weight="500">
+                  <text x="34" y="21" text-anchor="end">75°</text>
+                  <text x="34" y="53" text-anchor="end">65°</text>
+                  <text x="34" y="85" text-anchor="end">55°</text>
+                  <text x="34" y="117" text-anchor="end">45°</text>
+                  <text x="34" y="149" text-anchor="end">35°</text>
+                  <text x="34" y="181" text-anchor="end">25°</text>
+                  <text x="44" y="197">-20°C</text>
+                  <text x="112" y="197" text-anchor="middle">-10°C</text>
+                  <text x="184" y="197" text-anchor="middle">0°C</text>
+                  <text x="256" y="197" text-anchor="middle">+10°C</text>
+                  <text x="326" y="197" text-anchor="end">+20°C</text>
+                </g>
+                <!-- Reference curves for non-selected presets -->
+                <path id="path-ref-curve-komfort" d="" fill="none" stroke="var(--heat-graphic)" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.35"></path>
+                <path id="path-ref-curve-normal" d="" fill="none" stroke="var(--accent)" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.35"></path>
+                <path id="path-ref-curve-absenk" d="" fill="none" stroke="var(--ok-graphic)" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.35"></path>
+                <!-- Active Area + Curve -->
+                <path id="path-curve-area" d="" fill="url(#curveGradient)"></path>
+                <path id="path-main-curve" d="" fill="none" stroke="var(--accent)" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8"></path>
+                <!-- Live Operating Marker -->
+                <g id="operating-marker" transform="translate(256, 143)">
+                  <circle cx="0" cy="0" r="6" fill="var(--surface-1)" stroke="var(--heat-graphic)" stroke-width="2.8"></circle>
+                  <circle cx="0" cy="0" r="2.5" fill="var(--heat-graphic)"></circle>
+                </g>
+              </svg>
+            </div>
+
+            <!-- Stepper Controls: Steilheit & Parallelverschiebung -->
+            <div class="curve-steppers">
+              <div class="curve-stepper-box">
+                <div class="curve-stepper-meta">
+                  <span class="card-subtitle">Steilheit (0,2–3,5)</span>
+                  <div id="val-steepness" class="curve-stepper-val">–</div>
+                </div>
+                <div class="stepper-pair">
+                  <button id="btn-steep-minus" type="button" aria-label="Steilheit verringern" class="stepper-sq">−</button>
+                  <button id="btn-steep-plus" type="button" aria-label="Steilheit erhöhen" class="stepper-sq is-plus">+</button>
+                </div>
+              </div>
+
+              <div class="curve-stepper-box">
+                <div class="curve-stepper-meta">
+                  <span class="card-subtitle">Verschiebung (−10..+10 K)</span>
+                  <div id="val-offset" class="curve-stepper-val">–</div>
+                </div>
+                <div class="stepper-pair">
+                  <button id="btn-offset-minus" type="button" aria-label="Parallelverschiebung verringern" class="stepper-sq">−</button>
+                  <button id="btn-offset-plus" type="button" aria-label="Parallelverschiebung erhöhen" class="stepper-sq is-plus">+</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="curve-save-bar">
+              <span id="curve-explanation" class="card-subtitle">Auslegung (−14 °C): <strong>–</strong></span>
+              <button id="btn-save-curve" type="button" class="btn-primary curve-save-btn">Kennlinie speichern</button>
+            </div>
+          </article>
+
+          <!-- HK1 Setpoints & Baseline Rollback Card -->
+          <article class="card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <div class="card-title-row">
+                  <h2 class="card-title">HK1 Sollwert-Register</h2>
+                  <button type="button" data-help-topic="hk1_baseline" aria-label="Hilfe zu HK1 Sollwert-Registern und Sicherheits-Rollback"
+                    class="info-btn help-trigger-btn" title="Hilfe zu Registern">ⓘ</button>
+                </div>
+                <span class="card-subtitle">Sollwert-Vorgaben &amp; Sicherheits-Rollback</span>
+              </div>
+            </div>
+
+            <div class="reg-grid">
+              <button type="button" data-curve-preset="komfort" class="card-preset-btn reg-tile" aria-pressed="false">
+                <span class="reg-name">Komfort</span>
+                <span id="hk1-reg-komfort" class="reg-val">–<span class="reg-vl">VL –°</span></span>
+              </button>
+              <button type="button" data-curve-preset="normal" class="card-preset-btn reg-tile is-active" aria-pressed="true">
+                <span class="reg-name">Normal</span>
+                <span id="hk1-reg-normal" class="reg-val">–<span class="reg-vl">VL –°</span></span>
+              </button>
+              <button type="button" data-curve-preset="absenk" class="card-preset-btn reg-tile" aria-pressed="false">
+                <span class="reg-name">Absenk</span>
+                <span id="hk1-reg-absenk" class="reg-val">–<span class="reg-vl">VL –°</span></span>
+              </button>
+            </div>
+
+            <div class="reg-rollback-row">
+              <span class="card-subtitle">Ursprungswerte in <code>parameter_baseline</code> gesichert</span>
+              <button id="btn-rollback-baseline" type="button" class="btn-destructive">Baseline Rollback</button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- VIEW 3: ANALYTICS (Apple Stocks uPlot, KPIs, ADR-0006 & WEM)      -->
+    <!-- ================================================================= -->
+    <section id="view-analytics" class="tab-view view-section" hidden>
+      <div class="desktop-view-header">
+        <div>
+          <h2>Analyse &amp; Effizienz</h2>
+          <p>Live-Verlauf (uPlot), Brennwert-Quote, witterungsbereinigter Index &amp; Wärmemengen</p>
+        </div>
+        <button type="button" class="btn-tint" data-action="export">Voll-Export (Markdown)</button>
+      </div>
+
+      <!-- Main Apple-Stocks uPlot Card -->
+      <article class="card stocks-card">
+        <div class="card-head stocks-head">
+          <div class="card-title-group">
+            <div class="card-title-row">
+              <h2 class="card-title">Temperaturverlauf &amp; Modulation</h2>
+              <button type="button" data-help-topic="uplot_verlauf" aria-label="Hilfe zu Temperaturverlauf und Touch-Scrubber"
+                class="info-btn help-trigger-btn" title="Hilfe zum Temperaturverlauf">ⓘ</button>
+            </div>
+            <span id="uplot-point-count" class="card-subtitle">60s Intervall</span>
+          </div>
+
+          <div class="segmented stocks-mode-seg" role="group" aria-label="Diagramm-Modus">
+            <button type="button" data-uplot-mode="temps" class="uplot-mode-pill seg-btn is-active" aria-pressed="true">Temperaturen</button>
+            <button type="button" data-uplot-mode="hydraulics" class="uplot-mode-pill seg-btn" aria-pressed="false">Hydraulik &amp; Brennwert</button>
+          </div>
+        </div>
+
+        <!-- Time Horizon Filter -->
+        <div class="segmented stocks-horizon-seg" role="group" aria-label="Analyse-Zeitraum">
+          <button type="button" data-range="24h" class="horizon-pill seg-btn is-active" aria-pressed="true">24h</button>
+          <button type="button" data-range="7d" class="horizon-pill seg-btn" aria-pressed="false">7 Tage</button>
+          <button type="button" data-range="30d" class="horizon-pill seg-btn" aria-pressed="false">30 Tage</button>
+          <button type="button" data-range="365d" class="horizon-pill seg-btn" aria-pressed="false">365 Tage</button>
+        </div>
+
+        <!-- Interactive Touch-Scrubber Readout (Tippen & Halten zum Sliden) -->
+        <div id="uplot-scrub-bar" class="stocks-scrub-head">
+          <div class="stocks-scrub-meta">
+            <span id="uplot-scrub-time" class="stocks-scrub-time">Aktueller Messpunkt</span>
+            <span id="uplot-scrub-hint" class="stocks-scrub-hint">Tippen &amp; halten zum Scrubben</span>
+          </div>
+          <div class="stocks-legend-row">
+            <div class="stocks-legend-item">
+              <span class="stocks-legend-label"><i class="swatch-dot swatch-heat" aria-hidden="true"></i><span id="uplot-lbl-vl">Vorlauf</span></span>
+              <span id="uplot-val-vl" class="stocks-legend-val">– °C</span>
+            </div>
+            <div class="stocks-legend-item">
+              <span class="stocks-legend-label"><i class="swatch-dot swatch-accent" aria-hidden="true"></i><span id="uplot-lbl-rl">Rücklauf</span></span>
+              <span id="uplot-val-rl" class="stocks-legend-val">– °C</span>
+            </div>
+            <div class="stocks-legend-item">
+              <span class="stocks-legend-label"><i class="swatch-dot swatch-ok" aria-hidden="true"></i><span id="uplot-lbl-ww">WW</span></span>
+              <span id="uplot-val-ww" class="stocks-legend-val">– °C</span>
+            </div>
+            <div class="stocks-legend-item">
+              <span class="stocks-legend-label"><i class="swatch-dot swatch-muted" aria-hidden="true"></i><span id="uplot-lbl-out">Außen</span></span>
+              <span id="uplot-val-out" class="stocks-legend-val">– °C</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="uplot-container" class="uplot-surface"></div>
+      </article>
+
+      <!-- Burner Cycling & Daily Energy KPIs (Zero Truncation on 390px) -->
+      <div class="kpi-strip-3">
+        <div class="kpi-mini-card">
+          <div class="kpi-mini-head">
+            <span class="kpi-mini-label">Tageswärme</span>
+            <span id="ana-daily-wem-badge" class="pill pill-warn kpi-wem-badge is-hidden" hidden>Δ WEM</span>
+          </div>
+          <div class="kpi-mini-val">
+            <span id="ana-daily-total">–</span>
+            <small class="kpi-mini-unit">kWh</small>
+          </div>
+          <span id="ana-daily-split" class="kpi-mini-sub kpi-mini-split">HZ – · WW –</span>
+        </div>
+
+        <div class="kpi-mini-card">
+          <div class="kpi-mini-head">
+            <span class="kpi-mini-label">Brennerstarts</span>
+          </div>
+          <div class="kpi-mini-val">
+            <span id="ana-starts-total">–</span>
+          </div>
+          <span id="ana-starts-24h" class="kpi-mini-sub tone-ok">– (24h)</span>
+        </div>
+
+        <div class="kpi-mini-card">
+          <div class="kpi-mini-head">
+            <span class="kpi-mini-label">Betriebsstd.</span>
+            <button type="button" data-help-topic="taktung_kpis" aria-label="Hilfe zu Tageswärme, Brennerstarts und Taktung"
+              class="info-btn help-trigger-btn" title="Hilfe zu Taktung &amp; Effizienz">ⓘ</button>
+          </div>
+          <div class="kpi-mini-val">
+            <span id="ana-hours-total">–</span>
+            <small class="kpi-mini-unit">h</small>
+          </div>
+          <span id="ana-avg-cycle" class="kpi-mini-sub">Ø – min/Start</span>
+        </div>
+      </div>
+
+      <!-- 24h Condensing Efficiency Score -->
+      <article id="ana-condensing-card" class="card cond-card">
+        <div class="cond-row">
+          <div class="cond-copy">
+            <h3 class="cond-title">Brennwert-Quote (24h Heizbetrieb)</h3>
+            <span id="ana-condensing-sub" class="card-subtitle cond-sub">Taupunkt &lt; 55 °C: – · Ø RL: –</span>
+          </div>
+          <span id="ana-condensing-score" class="pill pill-ok cond-score">– % (&lt; 50 °C)</span>
+        </div>
+      </article>
+
+      <!-- Split Two on Desktop (>= 900px): Efficiency Index + WEM Archive -->
+      <div class="split-two">
+        <!-- Weather-Normalized Heating Efficiency Index (kWh/K) (ADR 0006 — Zero Tailwind, Zero Color Literals) -->
+        <article id="ana-efficiency-card" class="card eff-card">
+          <div class="card-head eff-head">
+            <div class="card-title-group">
+              <span class="card-subtitle eff-subtitle">Witterungsbereinigt · SSOT</span>
+              <h2 id="eff-section-title" class="card-title eff-title">Heiz-Effizienz-Index (kWh/K)</h2>
+            </div>
+            <div class="eff-head-actions">
+              <span id="eff-status-badge" class="eff-badge eff-badge-neutral">
+                <span id="eff-status-dot" class="eff-status-dot" aria-hidden="true"></span>
+                <span id="eff-status-label">Aufbau</span>
+              </span>
+              <button type="button" data-help-topic="heiz_effizienz_index" aria-label="Hilfe zum witterungsbereinigten Heiz-Effizienz-Index"
+                class="info-btn help-trigger-btn" title="Hilfe zum Heiz-Effizienz-Index">ⓘ</button>
+            </div>
+          </div>
+
+          <!-- Block 1: KPI Header (7-Tage-Schnitt vs. 30-Tage-Schnitt + Saison) -->
+          <div class="eff-kpi-grid">
+            <div class="eff-kpi-tile">
+              <div class="eff-kpi-top">
+                <span class="eff-muted">7-Tage-Schnitt</span>
+                <span id="eff-deviation-pill" class="eff-deviation-pill eff-badge-neutral">–</span>
+              </div>
+              <div class="eff-kpi-reading">
+                <span id="eff-avg-7d" class="eff-title eff-kpi-val">–</span>
+                <span class="eff-muted eff-kpi-unit">kWh/K</span>
+              </div>
+              <span id="eff-days-7d" class="eff-muted eff-kpi-days">0 Heiztage</span>
+            </div>
+
+            <div class="eff-kpi-tile">
+              <div class="eff-kpi-top">
+                <span class="eff-muted">30-Tage-Schnitt</span>
+                <span class="eff-muted">Referenz</span>
+              </div>
+              <div class="eff-kpi-reading">
+                <span id="eff-avg-30d" class="eff-title eff-kpi-val">–</span>
+                <span class="eff-muted eff-kpi-unit">kWh/K</span>
+              </div>
+              <span id="eff-days-30d" class="eff-muted eff-kpi-days">0 Heiztage</span>
+            </div>
+          </div>
+
+          <div id="eff-season-sub" class="eff-season-strip">
+            Saison: – kWh/K · 0 Heiztage
+          </div>
+
+          <!-- Block 2: Daily Trend SVG Chart (14 Tage | 30 Tage) -->
+          <div class="segmented eff-segmented" role="group" aria-label="Effizienz-Zeitraum">
+            <button type="button" data-eff-window="14" class="eff-window-pill seg-btn" aria-pressed="false">14 Tage</button>
+            <button type="button" data-eff-window="30" class="eff-window-pill seg-btn eff-window-pill-active is-active" aria-pressed="true">30 Tage</button>
+          </div>
+
+          <div id="eff-scrub-bar" class="eff-scrub-bar">
+            <div class="eff-scrub-meta">
+              <div class="eff-scrub-meta-left">
+                <span id="eff-scrub-date" class="eff-title eff-scrub-date">Vortag</span>
+                <span id="eff-scrub-marker" class="eff-marker-pill is-hidden" hidden>W1-Wartung</span>
+                <span id="eff-scrub-clamped" class="eff-clamped-pill is-hidden" hidden>ΔT ≥ 2K begrenzt</span>
+              </div>
+              <span id="eff-scrub-hint" class="eff-muted eff-scrub-hint">Tippen, ziehen oder ◄ ►</span>
+            </div>
+            <div class="eff-scrub-grid">
+              <div class="eff-scrub-cell">
+                <span class="eff-muted eff-scrub-lbl">Index</span>
+                <span id="eff-scrub-index" class="eff-accent-text eff-scrub-val">– kWh/K</span>
+              </div>
+              <div class="eff-scrub-cell">
+                <span class="eff-muted eff-scrub-lbl">Ø Außen</span>
+                <span id="eff-scrub-outdoor" class="eff-title eff-scrub-val">– °C</span>
+              </div>
+              <div class="eff-scrub-cell">
+                <span class="eff-muted eff-scrub-lbl">Heizen</span>
+                <span id="eff-scrub-kwh" class="eff-title eff-scrub-val">– kWh</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="eff-chart-surface" tabindex="0" role="group" aria-label="Täglicher Heiz-Effizienz-Index Verlauf (Tippen, ziehen oder Pfeiltasten links/rechts)"
+            class="eff-chart-surface chart-scrub-surface">
+            <svg id="eff-svg-chart" viewBox="0 0 320 136" class="eff-svg-chart" role="img" aria-label="Balkendiagramm Heiz-Effizienz-Index in kWh pro Kelvin">
+              <title>Täglicher Heiz-Effizienz-Index in kWh pro Kelvin</title>
+            </svg>
+            <div id="eff-empty-state" class="eff-empty-state eff-muted is-hidden" hidden>
+              Noch keine abgeschlossenen Heiztage erfasst
+            </div>
+          </div>
+
+          <!-- Block 3: Weather-Normalized Monthly Table -->
+          <div id="eff-table-region" tabindex="0" role="region" aria-labelledby="eff-section-title" class="eff-table-wrap">
+            <table class="eff-table">
+              <caption class="visually-hidden">Monatlicher witterungsbereinigter Heiz-Effizienz-Index ab Oktober 2026</caption>
+              <thead class="eff-thead">
+                <tr>
+                  <th scope="col">Monat</th>
+                  <th scope="col">Heiztage</th>
+                  <th scope="col">Ø Außen</th>
+                  <th scope="col">Heizen</th>
+                  <th scope="col">Ø Index</th>
+                  <th scope="col">Trend</th>
+                </tr>
+              </thead>
+              <tbody id="eff-month-table-body" class="eff-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <!-- Historical & Live WEM Wärmemengen Archive (Tag / Monat / Jahr • WW / Heizung / Gesamt) -->
+        <article class="card wem-card">
+          <div class="card-head wem-head">
+            <div class="card-title-group">
+              <span class="card-subtitle">Wärmemengen-Auswertung (WEM + Live CAPI)</span>
+              <h2 id="wem-archive-title" class="card-title">Tages-, Monats- &amp; Jahresbilanz (kWh)</h2>
+            </div>
+            <div class="wem-head-actions">
+              <span id="wem-datapoint-badge" class="pill pill-ok">2022–heute</span>
+              <button type="button" data-help-topic="waermemengen_archiv" aria-label="Hilfe zu Wärmemengen-Auswertung"
+                class="info-btn help-trigger-btn" title="Hilfe zum Wärmemengen-Archiv">ⓘ</button>
+            </div>
+          </div>
+
+          <!-- Granularity Switcher: Tag | Monat | Jahr -->
+          <div class="segmented" role="group" aria-label="Zeitraum-Granularität">
+            <button type="button" data-energy-granularity="day" class="energy-gran-pill seg-btn" aria-pressed="false">Tag</button>
+            <button type="button" data-energy-granularity="month" class="energy-gran-pill seg-btn is-active" aria-pressed="true">Monat</button>
+            <button type="button" data-energy-granularity="year" class="energy-gran-pill seg-btn" aria-pressed="false">Jahr</button>
+          </div>
+
+          <!-- Category Filter: Alle | Heizung | Warmwasser | Gesamt -->
+          <div class="wem-cat-filter" role="group" aria-label="Kategorie-Filter">
+            <button type="button" data-energy-cat="all" class="energy-cat-pill is-active" aria-pressed="true">Alle (Split)</button>
+            <button type="button" data-energy-cat="heizung" class="energy-cat-pill" aria-pressed="false">Heizung</button>
+            <button type="button" data-energy-cat="warmwasser" class="energy-cat-pill" aria-pressed="false">Warmwasser</button>
+            <button type="button" data-energy-cat="gesamt" class="energy-cat-pill" aria-pressed="false">Gesamt</button>
+          </div>
+
+          <!-- Aggregated Summary Strip for Active Granularity -->
+          <div class="wem-sum-strip">
+            <div class="wem-sum-cell">
+              <span class="wem-sum-label">Σ Heizung</span>
+              <span id="wem-sum-heizen" class="wem-sum-val wem-val-hz">– kWh</span>
+            </div>
+            <div class="wem-sum-cell">
+              <span class="wem-sum-label">Σ Warmwasser</span>
+              <span id="wem-sum-ww" class="wem-sum-val wem-val-ww">– kWh</span>
+            </div>
+            <div class="wem-sum-cell">
+              <span class="wem-sum-label">Σ Gesamt</span>
+              <span id="wem-sum-gesamt" class="wem-sum-val wem-val-total">– kWh</span>
+            </div>
+          </div>
+
+          <!-- Interactive Scrubber Readout for Selected Bar -->
+          <div id="wem-scrub-bar" class="wem-scrub-bar">
+            <span id="wem-scrub-period" class="wem-scrub-period">Zeitraum wählen</span>
+            <span id="wem-scrub-values" class="wem-scrub-values">Balken oder Zeile antippen für Details</span>
+          </div>
+
+          <!-- Stacked Bars Preview (Tap-Selectable) -->
+          <div id="wem-yearly-bars" class="energy-bar-list"></div>
+
+          <!-- Responsive Semantic Data Table (modern-web-guidance: responsive-table) -->
+          <details class="clean-details wem-table-details">
+            <summary><span class="when-closed">Tabelle anzeigen</span><span class="when-open">Tabelle ausblenden</span></summary>
+            <div tabindex="0" role="region" aria-labelledby="wem-archive-title" class="data-table-wrap">
+              <table class="data-table">
+                <caption class="visually-hidden">Wärmemengen-Archiv für Heizung und Warmwasser</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Zeitraum</th>
+                    <th scope="col">Heizung</th>
+                    <th scope="col">WW</th>
+                    <th scope="col">Gesamt</th>
+                    <th scope="col">WW %</th>
+                  </tr>
+                </thead>
+                <tbody id="wem-energy-table-body"></tbody>
+              </table>
+            </div>
+          </details>
+
+          <!-- Dynamic hint when <= 12 items (all items displayed) -->
+          <div id="wem-archive-hint" class="wem-archive-hint is-hidden" hidden>
+            <span id="wem-archive-hint-text">Alle erfassten Zeiträume angezeigt</span>
+          </div>
+
+          <!-- Toggle Button for Archive Entries (>12 items) -->
+          <div id="wem-archive-toggle-wrap" class="wem-archive-toggle-wrap is-hidden" hidden>
+            <button id="btn-toggle-energy-archive" type="button" class="btn-secondary wem-toggle-btn" aria-expanded="false">
+              <svg id="btn-toggle-energy-archive-icon" class="wem-toggle-icon" width="14" height="14" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+              <span id="btn-toggle-energy-archive-text">Alle Zeiträume anzeigen</span>
+            </button>
+          </div>
+
+          <div class="wem-export-actions">
+            <button id="btn-full-export-analytics" type="button" data-action="export" class="btn-tint wem-export-primary">
+              <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
+              </svg>
+              <span>Voll-Export (Live-Poll Markdown)</span>
+            </button>
+            <div class="wem-export-links">
+              <a href="/api/export?format=csv" download="wem_telemetry.csv" class="btn-secondary wem-export-link">CSV Historie</a>
+              <a href="/api/export?format=json" download="wem_telemetry.json" class="btn-secondary wem-export-link">JSON Dump</a>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- VIEW 4: DIAGNOSTICS & SYSTEM (Actuators, Fault Block, Audit Log)  -->
+    <!-- ================================================================= -->
+    <section id="view-diagnostics" class="tab-view view-section" hidden>
+      <div class="desktop-view-header">
+        <div>
+          <h2>Diagnose</h2>
+          <p>CAPI-Bus, Kessel-Sensoren, Anlagen-Stammdaten, Web-Push &amp; Audit-Log</p>
+        </div>
+        <span id="diag-overall-badge" class="pill pill-ok">
+          <span class="live-dot is-online" aria-hidden="true"></span>
+          CAPI Bus &amp; WAL Nominal
+        </span>
+      </div>
+
+      <div class="split-two">
+        <div class="diag-col">
+          <!-- Bus & Kessel-Sensoren (Apple Settings Inset List — Zero Rainbow Tiles) -->
+          <article class="card diag-card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <div class="card-title-row">
+                  <h2 class="card-title">Bus &amp; Kessel-Sensoren</h2>
+                  <button type="button" data-help-topic="diagnose_system" aria-label="Hilfe zu CAPI Bus, Diagnose und Audit-Log"
+                    class="info-btn help-trigger-btn" title="Hilfe zur Diagnose">ⓘ</button>
+                </div>
+                <span class="card-subtitle diag-bus-meta">&lt;boiler-ip&gt;:80 · MI=02 MX=00</span>
+              </div>
+              <button id="btn-full-export-diagnostics" type="button" data-action="export"
+                class="btn-tint diag-export-btn" title="Voll-Export (Live-Poll Markdown)" aria-label="Voll-Export (Live-Poll Markdown)">
+                <svg width="14" height="14" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+                </svg>
+                <span>Voll-Export</span>
+              </button>
+            </div>
+
+            <div class="inset-list">
+              <div class="inset-row">
+                <span class="inset-row-key">CAPI-Latenz<small>HTTP/1.0 Direktlink /30</small></span>
+                <span id="diag-latency" class="inset-row-val diag-mono">– ms</span>
+              </div>
+              <div class="inset-row">
+                <span class="inset-row-key">SQLite (WAL)<small>90d 60s · 730d 15m</small></span>
+                <span id="diag-db-rows" class="inset-row-val diag-mono">–</span>
+              </div>
+              <div class="inset-row">
+                <span class="inset-row-key">CANopen Fehlerblock<small>01/00/263F/00</small></span>
+                <span id="diag-fault-text" class="inset-row-val diag-mono tone-ok">–</span>
+              </div>
+              <div class="inset-row">
+                <span class="inset-row-key">Wärmeleistung VPT<small>Register 09/01/2631</small></span>
+                <span id="diag-power-kw" class="inset-row-val diag-mono">– kW</span>
+              </div>
+              <div class="inset-row">
+                <span class="inset-row-key">Gebläsedrehzahl<small>Register 07/00/2540</small></span>
+                <span id="diag-fan-rpm" class="inset-row-val diag-mono">– RPM</span>
+              </div>
+              <div class="inset-row">
+                <span class="inset-row-key">Volumenstrom VPT<small>Register 09/01/2613</small></span>
+                <span id="diag-flow-lh" class="inset-row-val diag-mono">– l/h</span>
+              </div>
+              <div class="inset-row">
+                <span class="inset-row-key">
+                  <span>Wartungsintervall</span>
+                  <small id="diag-maint-sub">–</small>
+                </span>
+                <span id="diag-maint-h" class="inset-row-val">–</span>
+              </div>
+            </div>
+
+            <div id="diag-fault-strip" class="diag-fault-strip">
+              <div class="diag-fault-row">
+                <span id="diag-fault-dot" class="live-dot is-online" aria-hidden="true"></span>
+                <span id="diag-fault-desc" class="diag-fault-desc">Keine aktiven Störungen im CAN-Fehlerblock.</span>
+              </div>
+              <span id="diag-fault-module" class="diag-fault-module">System</span>
+            </div>
+          </article>
+
+          <!-- Anlagen-Stammdaten & Wartungsprotokoll Card -->
+          <article id="diag-plant-card" class="card diag-card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <h2 class="card-title">Anlagen-Stammdaten</h2>
+                <span id="diag-plant-protocol-date" class="card-subtitle">W1-Wartungsprotokoll vom 01.01.2026</span>
+              </div>
+              <span class="pill pill-ok">
+                <span aria-hidden="true">✓</span>
+                <span>W1 Verifiziert</span>
+              </span>
+            </div>
+
+            <dl class="inset-list">
+              <div class="inset-row-stack">
+                <dt>Modell</dt>
+                <dd id="diag-plant-model">Weishaupt WTC-GW 15-B (Ausführung W)</dd>
+              </div>
+              <div class="inset-row-stack">
+                <dt>Serial-Nr. &amp; Baujahr</dt>
+                <dd id="diag-plant-serial" class="diag-mono">00000000 • Baujahr 2022</dd>
+              </div>
+              <div class="inset-row-stack">
+                <dt>Topologie</dt>
+                <dd id="diag-plant-topology">Hydraulische Weiche • Grundfos UPM3 AUTO (Stufe PP1) • 4 Ebenen (Keller–DG)</dd>
+              </div>
+              <div class="inset-row-stack">
+                <dt>Letzte W1-Wartung</dt>
+                <dd id="diag-plant-maint-date">01.01.2026 bei 10.000 h / 12.000 Starts</dd>
+                <dd id="diag-plant-maint-work" class="inset-row-detail">Wartungsset 48301100422: SCOT-Ionisationselektrode, Zündelektrode &amp; Dichtungen neu, Wärmetauscher &amp; Schlamm-/Luftabscheider gespült.</dd>
+              </div>
+              <div class="inset-row-stack">
+                <dt>Heizwasserqualität (VDI 2035 / AlSi &lt;100 µS/cm)</dt>
+                <dd id="diag-plant-water" class="tone-ok">10 µS/cm (Aufbereitet über VE-Patrone von 180 µS/cm, pH 7.5; salzarm, korrosionssicher)</dd>
+              </div>
+              <div class="inset-row-stack">
+                <dt>Gaseingangsdruck</dt>
+                <dd id="diag-plant-gas" class="tone-ok">25.0 mbar (Gasarmatur dicht, i.O.)</dd>
+              </div>
+              <div class="inset-row-stack">
+                <dt>Warmwasserspeicher Anodentest</dt>
+                <dd id="diag-plant-anode" class="tone-ok">&gt; 0.3 mA (Schutzanode i.O.)</dd>
+              </div>
+            </dl>
+          </article>
+        </div>
+
+        <div class="diag-col">
+          <!-- Web-Push & Auto-Quittierungs-Wächter Card -->
+          <article class="card diag-card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <div class="card-title-row">
+                  <h2 class="card-title">Web-Push Wächter</h2>
+                  <span id="push-status-badge" class="pill pill-neutral">Wird geladen...</span>
+                </div>
+                <span class="card-subtitle">3-Minuten Entprell-Wächter aktiv</span>
+              </div>
+              <button id="btn-push-test" type="button" class="btn-tint is-hidden" hidden>Test-Push</button>
+            </div>
+
+            <p class="diag-copy">
+              <strong>3-Minuten Entprell-Wächter aktiv:</strong> Kurzzeitige Kessel-Glitches (1–2 Min.) werden von der Heizung automatisch quittiert und unterdrückt. Erst bei anhaltenden Störungen oder kritischem Anlagendruck erfolgt eine Web-Push Benachrichtigung.
+            </p>
+
+            <div class="diag-push-actions">
+              <button id="btn-push-subscribe" type="button" class="btn btn-secondary">
+                Push-Benachrichtigungen aktivieren
+              </button>
+            </div>
+
+            <!-- Recent Self-Cleared Events -->
+            <div class="diag-sub-block">
+              <span class="card-subtitle">Von Kessel selbst quittiert (letzte Events)</span>
+              <div id="push-recent-events" class="inset-list diag-recent-events">
+                <div class="inset-row-empty">Keine transienten Glitches protokolliert (Kessel läuft stabil).</div>
+              </div>
+            </div>
+          </article>
+
+          <!-- Maintenance & System Event Logbook Card -->
+          <article class="card diag-card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <h2 id="diag-events-title" class="card-title">Anlagen-Logbuch</h2>
+                <span class="card-subtitle">Protokolliert Events inkl. Live-Snapshot (Druck, Gebläse, Stunden)</span>
+              </div>
+              <button id="btn-toggle-event-form" type="button" aria-expanded="false" aria-controls="diag-event-form"
+                class="btn-tint">
+                + Event erfassen
+              </button>
+            </div>
+
+            <form id="diag-event-form" class="event-form" aria-labelledby="diag-events-title" hidden>
+              <div class="field-group">
+                <label for="event-type-select">Kategorie</label>
+                <select id="event-type-select" name="event_type" class="field-input">
+                  <option value="maintenance">Wartung (W1)</option>
+                  <option value="refill">Nachfüllung / MAG</option>
+                  <option value="inspection">Prüfung / Messung</option>
+                  <option value="note">Anlagen-Notiz</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="event-note-input">Notiz / Durchgeführte Arbeiten</label>
+                <input id="event-note-input" name="note" type="text" required maxlength="280" enterkeyhint="done"
+                  placeholder="z. B. Wartung durchgeführt, MAG geprüft, nachgefüllt auf 1,65 bar"
+                  class="field-input" />
+              </div>
+              <div class="field-group">
+                <label for="event-water-input">Wasserhärte / Leitwert (optional)</label>
+                <input id="event-water-input" name="water_meta" type="text" maxlength="80" enterkeyhint="done"
+                  placeholder="z. B. 8,4 °dH · 310 µS/cm"
+                  class="field-input" />
+              </div>
+              <div class="event-form-actions">
+                <button id="btn-cancel-event" type="button" class="btn-secondary">Abbrechen</button>
+                <button id="btn-save-event" type="submit" class="btn-primary">Protokollieren</button>
+              </div>
+            </form>
+
+            <div id="diag-events-list" class="inset-list">
+              <div class="inset-row-empty">Noch keine Wartungs- oder Anlagen-Events protokolliert.</div>
+            </div>
+          </article>
+
+          <!-- Control Audit Log Table -->
+          <article class="card diag-card">
+            <div class="card-head">
+              <div class="card-title-group">
+                <h2 class="card-title">Steuerungs-Audit</h2>
+                <span class="card-subtitle">ACK + Read-Back Verifikation</span>
+              </div>
+              <span class="pill pill-neutral">ACK + Read-Back</span>
+            </div>
+            <div id="diag-audit-list" class="inset-list">
+              <div class="inset-row-empty">Noch keine Schreibbefehle protokolliert.</div>
+            </div>
+          </article>
+
+          <!-- Appearance / Theme Settings Card -->
+          <article id="diag-appearance-card" class="card diag-card">
+            <div class="card-head theme-settings-row">
+              <div class="card-title-group">
+                <h2 class="card-title">Erscheinungsbild</h2>
+                <span class="card-subtitle">Farbschema · <span id="theme-system-hint">System</span></span>
+              </div>
+              <button id="btn-theme-toggle" type="button" class="icon-btn" title="Design wechseln (System / Dunkel / Hell)" aria-label="Design wechseln">
+                <svg id="theme-icon-auto" width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 0 20Z" fill="currentColor"/>
+                </svg>
+                <svg id="theme-icon-dark" class="is-hidden" width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+                </svg>
+                <svg id="theme-icon-light" class="is-hidden" width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+                </svg>
+              </button>
+            </div>
+            <div class="segmented segmented-3" role="group" aria-label="Erscheinungsbild">
+              <button type="button" class="seg-btn is-active" data-theme-choice="system" aria-pressed="true">
+                <span>System</span>
+              </button>
+              <button type="button" class="seg-btn" data-theme-choice="dark" aria-pressed="false">
+                <span>Dunkel</span>
+              </button>
+              <button type="button" class="seg-btn" data-theme-choice="light" aria-pressed="false">
+                <span>Hell</span>
+              </button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    </main>
+
+    <!-- iPhone Floating Liquid Glass Tab Bar (< 900px) -->
+    <div class="mobile-tab-wrap">
+      <nav class="mobile-tab-bar glass-chrome" aria-label="Hauptnavigation">
+        <button type="button" data-tab="dashboard" aria-current="page" class="nav-tab tab-btn is-active">
+          <svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+          <span>Übersicht</span>
+        </button>
+        <button type="button" data-tab="circuits" class="nav-tab tab-btn">
+          <svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c4-1 7-4 10-8s5-5 8-6"/><circle cx="15" cy="9" r="2.2"/><path d="M3 21h18"/></svg>
+          <span>Heizkurve</span>
+        </button>
+        <button type="button" data-tab="analytics" class="nav-tab tab-btn">
+          <svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          <span>Analyse</span>
+        </button>
+        <button type="button" data-tab="diagnostics" class="nav-tab tab-btn">
+          <svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
+          <span>Diagnose</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Pull to Refresh Indicator -->
+  <div id="pull-refresh-indicator" class="pull-refresh-indicator">
+    <div class="pull-refresh-spinner"></div>
+    <span id="pull-refresh-text">Aktualisieren...</span>
+  </div>
+
+  <!-- Toast Banner (Dynamic Island Capsule) -->
+  <div id="app-toast" role="status" aria-live="polite" class="toast">
+    <span id="app-toast-text">Gespeichert</span>
+  </div>
+
+  <!-- Light-Dismiss Contextual Help Dialog (modern-web-guidance: light-dismiss-a-dialog) -->
+  <dialog id="help-topic-dialog" closedby="any" aria-labelledby="helpDialogTitle"
+    class="app-dialog as-sheet">
+    <form method="dialog" class="dialog-form">
+      <div class="dialog-head">
+        <div class="dialog-title-group">
+          <span id="helpDialogCategory" class="pill pill-accent dialog-kicker">Erklärung &amp; Richtwerte</span>
+          <h2 id="helpDialogTitle">Hilfe</h2>
+        </div>
+        <button id="btn-close-help-dialog" type="submit" aria-label="Hilfe schließen" class="icon-btn">✕</button>
+      </div>
+      <div class="dialog-body">
+        <p id="helpDialogSummary"></p>
+        <div class="help-ranges-section">
+          <span class="help-ranges-heading">Richtwerte &amp; Einordnung</span>
+          <div id="helpDialogRanges" class="inset-list help-ranges"></div>
+        </div>
+        <div class="help-tip-box">
+          <strong class="help-tip-title">Praxis-Tipp</strong>
+          <p id="helpDialogTip" class="help-tip-text"></p>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button type="submit" class="btn-primary">Verstanden</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Light-Dismiss Admin PIN Modal Dialog (modern-web-guidance: light-dismiss-a-dialog) -->
+  <dialog id="admin-pin-dialog" closedby="any" aria-labelledby="adminPinDialogTitle"
+    class="app-dialog">
+    <form id="admin-pin-form" method="dialog" class="dialog-form">
+      <div class="dialog-head">
+        <h2 id="adminPinDialogTitle">Admin-Freigabe (Heizkennlinie)</h2>
+        <button id="btn-close-pin-dialog" type="button" aria-label="Schließen" class="icon-btn">✕</button>
+      </div>
+      <div class="dialog-body">
+        <p>
+          Änderungen an der Heizkennlinie und das Zurücksetzen auf die Hardware-Baseline erfordern die 4-stellige Admin-PIN (nur im lokalen Heimnetzwerk) oder die Anmeldung als System-Owner via Cloudflare Access.
+        </p>
+        <div class="field-group">
+          <label for="input-admin-pin" class="visually-hidden">4-stellige Admin-PIN</label>
+          <input id="input-admin-pin" name="admin_pin" type="password" inputmode="numeric" minlength="4" maxlength="4" pattern="\d{4}" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="4-stellige Admin-PIN"
+            class="field-input pin-input" />
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button id="btn-cancel-pin" type="button" class="btn-secondary">Abbrechen</button>
+        <button id="btn-submit-pin" type="submit" class="btn-primary">Freischalten</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- HK1 Operating Mode & Action Confirmation Dialog (guards against accidental taps while scrolling) -->
+  <dialog id="mode-confirm-dialog" closedby="any" aria-labelledby="modeConfirmTitle" aria-describedby="modeConfirmText"
+    class="app-dialog">
+    <form method="dialog" class="dialog-form">
+      <div class="dialog-head">
+        <h2 id="modeConfirmTitle">Betriebsart ändern?</h2>
+      </div>
+      <div class="dialog-body">
+        <p id="modeConfirmText"></p>
+      </div>
+      <div class="dialog-actions">
+        <button id="btn-mode-confirm-cancel" type="button" value="cancel" autofocus class="btn-secondary">Abbrechen</button>
+        <button id="btn-mode-confirm-ok" type="submit" value="confirm" class="btn-primary">Umschalten</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Light-Dismiss Full Export Dialog (Markdown Code Block + Copy) (modern-web-guidance: light-dismiss-a-dialog) -->
+  <dialog id="full-export-dialog" closedby="any" aria-labelledby="fullExportDialogTitle"
+    class="app-dialog is-wide">
+    <form method="dialog" class="dialog-form">
+      <div class="dialog-head">
+        <div class="dialog-title-group">
+          <span class="pill pill-accent dialog-kicker">Live Bus-Snapshot</span>
+          <h2 id="fullExportDialogTitle">Telemetrie Voll-Export</h2>
+        </div>
+        <div class="dialog-head-actions">
+          <button id="btn-copy-export" type="button" aria-label="Markdown in Zwischenablage kopieren"
+            class="btn btn-primary">
+            <svg width="14" height="14" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+            </svg>
+            <span id="btn-copy-text">Kopieren</span>
+          </button>
+          <button id="btn-close-export-dialog" type="submit" aria-label="Export schließen" class="icon-btn">✕</button>
+        </div>
+      </div>
+
+      <div class="dialog-body">
+        <div class="export-meta-row">
+          <span id="full-export-meta">Frischer Poll wird ausgeführt...</span>
+          <span id="full-export-status" class="export-status-text"></span>
+        </div>
+
+        <div class="export-code-wrap">
+          <div class="export-code-bar">
+            <span>telemetry_full_export.md</span>
+            <span class="export-code-lang">Markdown</span>
+          </div>
+          <pre class="export-pre"><code id="full-export-code">Lade frische Telemetriedaten von der Heizung...</code></pre>
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="submit" class="btn-secondary">Schließen</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/assets/vendor/uPlot.iife.min.js"></script>
+  <script type="module" src="/assets/app.js?v=37"></script>
+</body>
+</html>
