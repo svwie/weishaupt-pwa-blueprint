@@ -25,22 +25,22 @@ Because the local Weishaupt `CanApiJson` interface uses plaintext HTTP Basic Aut
 ```mermaid
 flowchart TD
   subgraph Boiler["Weishaupt Boiler (Isolated Link / LAN)"]
-    WTC["Weishaupt WTC-GW 15-B + WEM-SG\nBOILER_HOST:80\nHTTP/1.0 CanApiJson (WEM Portal Off)"]
+    WTC["Weishaupt WTC-GW 15-B + WEM-SG<br/>BOILER_HOST:80<br/>HTTP/1.0 CanApiJson (WEM Portal Off)"]
   end
 
   subgraph Host["Docker Host"]
-    APP["Container: pwa-heizung (:3000)\nNon-Root appuser (10001) · read_only · 100m · 100 PIDs\n• aiohttp Micro-API & Static PWA\n• 60s TelemetryCollector & Priority CAPI Lock\n• AlertManager (180s Debounce) & Web Push"]
-    PROXY["Optional: Reverse Proxy / Cloudflare Tunnel\n(e.g. cloudflared on internal network)"]
-    DATA[("Host Bind ./data -> /app/data\n• telemetry.db (SQLite 3 WAL, 0600)\n• vapid_private_key.pem (0600)\n• optional: waermemengen_*.csv")]
+    APP["Container: pwa-heizung (:3000)<br/>Non-Root appuser (10001) · read_only · 100m · 100 PIDs<br/>• aiohttp Micro-API & Static PWA<br/>• 60s TelemetryCollector & Priority CAPI Lock<br/>• AlertManager (180s Debounce) & Web Push"]
+    PROXY["Optional: Reverse Proxy / Cloudflare Tunnel<br/>(e.g. cloudflared on internal network)"]
+    DATA[("Host Bind ./data -> /app/data<br/>• telemetry.db (SQLite 3 WAL, 0600)<br/>• vapid_private_key.pem (0600)<br/>• optional: waermemengen_*.csv")]
   end
 
   subgraph Edge["Optional: Zero Trust Edge"]
-    CF_EDGE["Cloudflare Access\n(OIDC + RS256 JWT)"]
+    CF_EDGE["Cloudflare Access<br/>(OIDC + RS256 JWT)"]
   end
 
   subgraph Clients["Client Devices & Push Relays"]
     PWA["iOS PWA (< 900 px) / Desktop (>= 900 px)"]
-    PUSH["Browser Push Gateways\n(Apple / FCM / Mozilla / WNS)"]
+    PUSH["Browser Push Gateways<br/>(Apple / FCM / Mozilla / WNS)"]
   end
 
   WTC <-->|"HTTP/1.0 CanApiJson"| APP
@@ -172,15 +172,15 @@ The frontend is completely **zero-Tailwind** and **zero-build** — plain HTML5,
 ```mermaid
 flowchart LR
   subgraph Shell["Adaptive Dual-Platform App Shell"]
-    MOB["Mobile (< 900 px)\n• .mobile-header (2 icon buttons)\n• --ios-standalone-top-extra: 1.5rem\n• Floating .mobile-tab-bar (4 tabs)"]
-    DESK["Desktop (>= 900 px)\n• 248 px .desktop-sidebar\n• Live mini ticker (#sb-*)\n• 2-column workspace"]
+    MOB["Mobile (< 900 px)<br/>• .mobile-header (2 icon buttons)<br/>• --ios-standalone-top-extra: 1.5rem<br/>• Floating .mobile-tab-bar (4 tabs)"]
+    DESK["Desktop (>= 900 px)<br/>• 248 px .desktop-sidebar<br/>• Live mini ticker (#sb-*)<br/>• 2-column workspace"]
   end
 
   subgraph Views["4 Views (client/index.html)"]
-    V1["1. Übersicht\nThermal Dial · 2x2 Widgets\n4-Node Hydraulics SVG + Inspector"]
-    V2["2. Heizkurve\nMulti-Preset SVG · Steppers\nDerived Weekly Schedule"]
-    V3["3. Analyse\nuPlot Time Series · Condensing\nHeating Efficiency (kWh/K) · Energy Archive"]
-    V4["4. Diagnose\nInset Lists · Plant Info\nLogbook · Web Push · Theme"]
+    V1["1. Übersicht<br/>Thermal Dial · 2x2 Widgets<br/>4-Node Hydraulics SVG + Inspector"]
+    V2["2. Heizkurve<br/>Multi-Preset SVG · Steppers<br/>Derived Weekly Schedule"]
+    V3["3. Analyse<br/>uPlot Time Series · Condensing<br/>Heating Efficiency (kWh/K) · Energy Archive"]
+    V4["4. Diagnose<br/>Inset Lists · Plant Info<br/>Logbook · Web Push · Theme"]
   end
 
   subgraph Layers["CSS Cascade Layers (app.css)"]

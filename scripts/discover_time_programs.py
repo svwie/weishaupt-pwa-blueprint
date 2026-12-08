@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Read-only, bus-friendly CAPI discovery for Weishaupt time programs (Zeitprogramme).
 
-Design: design/ZEITPROGRAMM-DISCOVERY-PLAN.md
-
 WARNING: Every CM=0x05 answer for an object no module answers may permanently occupy
 one of ~10 Systemgeraet slots until power-cycle (kraiz/hassio-weishaupt#15).
 Never sweep unknown OX ranges. Only probe a short allowlist.

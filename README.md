@@ -21,7 +21,7 @@ See [`architecture.md`](architecture.md) for the full system, protocol, database
 </table>
 
 <p>
-  <img src="screenshots/analytics-desktop.png" width="760" alt="Desktop Analytics — Left Sidebar, uPlot Time Series, and Heating Efficiency Index" />
+  <img src="screenshots/analytics-desktop.png" width="760" alt="Desktop Analytics — Left Sidebar, uPlot Time Series, and Condensing Rate" />
 </p>
 
 ---
@@ -85,6 +85,9 @@ cp .env.example .env
 ### 2. Run with Docker Compose
 
 ```bash
+# On Linux hosts, ensure ./data is writable by the non-root container user (appuser, UID 10001):
+mkdir -p data && sudo chown -R 10001:10001 data
+
 docker compose up -d --build
 # Reachable locally at http://127.0.0.1:3000
 ```
