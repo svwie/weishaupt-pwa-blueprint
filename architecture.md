@@ -1,98 +1,98 @@
 # Architecture Specification: `pwa-heizung` (Weishaupt Smart Heating PWA)
 
-> **Technische Architektur-Referenz** für die lokale Weishaupt-Telemetrie-, Analyse- und Steuerungs-PWA (`WTC-GW 15-B` mit `WEM-SG`).
+> **Technical Architecture Reference** for the local Weishaupt telemetry, analytics, and control PWA (`WTC-GW 15-B` with `WEM-SG`).
 
 ---
 
-## Inhaltsverzeichnis
+## Table of Contents
 
-1. [Systemkontext & Netzwerk-Topologie](#1-systemkontext--netzwerk-topologie)
-2. [Backend- & Modul-Architektur (`src/pwa_heizung/`)](#2-backend---modul-architektur-srcpwa_heizung)
-3. [CanApiJson-Protokoll, Bus-Koordination & SG-Slot-Budget](#3-canapijson-protokoll-bus-koordination--sg-slot-budget)
-4. [Persistenz, Retention & Analytik (`SQLite WAL`)](#4-persistenz-retention--analytik-sqlite-wal)
-5. [Frontend- & PWA-Architektur (`client/`, `pwa-heizung-v37`)](#5-frontend---pwa-architektur-client-pwa-heizung-v37)
-6. [Sicherheit, Authentifizierung & Alerting](#6-sicherheit-authentifizierung--alerting)
-7. [Deployment, Container-Hardening & Backup](#7-deployment-container-hardening--backup)
+1. [System Context & Network Topology](#1-system-context--network-topology)
+2. [Backend & Module Architecture (`src/pwa_heizung/`)](#2-backend--module-architecture-srcpwa_heizung)
+3. [CanApiJson Protocol, Bus Coordination & SG Slot Budget](#3-canapijson-protocol-bus-coordination--sg-slot-budget)
+4. [Persistence, Retention & Analytics (`SQLite WAL`)](#4-persistence-retention--analytics-sqlite-wal)
+5. [Frontend & PWA Architecture (`client/`, `pwa-heizung-v37`)](#5-frontend--pwa-architecture-client-pwa-heizung-v37)
+6. [Security, Authentication & Alerting](#6-security-authentication--alerting)
+7. [Deployment, Container Hardening & Backup](#7-deployment-container-hardening--backup)
 
 ---
 
-## 1. Systemkontext & Netzwerk-Topologie
+## 1. System Context & Network Topology
 
-`pwa-heizung` ist ein gehärteter **Single-Process Lean Stack** (Python 3.12 + `aiohttp` + SQLite 3 WAL + Zero-Tailwind Vanilla-ES6-PWA) mit einem Speicherbudget von `mem_limit: 100m` (typisch ~30–42 MiB RSS) und null externen Laufzeit-CDNs.
+`pwa-heizung` is a hardened **single-process lean stack** (Python 3.12 + `aiohttp` + SQLite 3 WAL + zero-Tailwind Vanilla ES6 PWA) with a `mem_limit: 100m` memory ceiling (typically ~30–42 MiB RSS) and zero external runtime CDN dependencies.
 
-Da die lokale Weishaupt-`CanApiJson`-Schnittstelle Klartext-HTTP-Basic-Auth nutzt, empfiehlt sich im Produktivbetrieb eine isolierte Netzanbindung des Kessels (z. B. separates VLAN oder dediziertes `/30`-Punkt-zu-Punkt-Patchkabel ohne IP-Forwarding).
+Because the local Weishaupt `CanApiJson` interface uses plaintext HTTP Basic Auth, isolating the boiler network is strongly recommended in production (for example, a dedicated VLAN or a direct `/30` point-to-point Ethernet link with IP forwarding disabled).
 
 ```mermaid
 flowchart TD
-  subgraph Boiler["Weishaupt Heizung (isoliertes Netz / LAN)"]
-    WTC["Weishaupt WTC-GW 15-B + WEM-SG\nBOILER_HOST:80\nHTTP/1.0 CanApiJson (WEM-Portal Aus)"]
+  subgraph Boiler["Weishaupt Boiler (Isolated Link / LAN)"]
+    WTC["Weishaupt WTC-GW 15-B + WEM-SG\nBOILER_HOST:80\nHTTP/1.0 CanApiJson (WEM Portal Off)"]
   end
 
   subgraph Host["Docker Host"]
-    APP["Container: pwa-heizung (:3000)\nNon-Root appuser (10001) · read_only · 100m · 100 PIDs\n• aiohttp Micro-API & Static PWA\n• 60s TelemetryCollector & Priority CAPI Lock\n• AlertManager (180s Debounce) & Web-Push"]
-    PROXY["Optional: Reverse Proxy / Cloudflare Tunnel\n(z. B. cloudflared im internen Netz)"]
-    DATA[("Host-Bind ./data -> /app/data\n• telemetry.db (SQLite 3 WAL, 0600)\n• vapid_private_key.pem (0600)\n• optional: waermemengen_*.csv")]
+    APP["Container: pwa-heizung (:3000)\nNon-Root appuser (10001) · read_only · 100m · 100 PIDs\n• aiohttp Micro-API & Static PWA\n• 60s TelemetryCollector & Priority CAPI Lock\n• AlertManager (180s Debounce) & Web Push"]
+    PROXY["Optional: Reverse Proxy / Cloudflare Tunnel\n(e.g. cloudflared on internal network)"]
+    DATA[("Host Bind ./data -> /app/data\n• telemetry.db (SQLite 3 WAL, 0600)\n• vapid_private_key.pem (0600)\n• optional: waermemengen_*.csv")]
   end
 
   subgraph Edge["Optional: Zero Trust Edge"]
     CF_EDGE["Cloudflare Access\n(OIDC + RS256 JWT)"]
   end
 
-  subgraph Clients["Endgeräte & Push-Gateways"]
+  subgraph Clients["Client Devices & Push Relays"]
     PWA["iOS PWA (< 900 px) / Desktop (>= 900 px)"]
     PUSH["Browser Push Gateways\n(Apple / FCM / Mozilla / WNS)"]
   end
 
   WTC <-->|"HTTP/1.0 CanApiJson"| APP
   APP <-->|"SQLite WAL I/O"| DATA
-  APP -->|"HTTPS Web-Push (SSRF-Allowlist)"| PUSH
+  APP -->|"HTTPS Web Push (SSRF Allowlist)"| PUSH
   PUSH --> PWA
   PWA <-->|"HTTPS (optional via Edge)"| CF_EDGE
   CF_EDGE <-->|"Tunnel / Proxy"| PROXY
   PROXY <-->|"http://pwa-heizung:3000"| APP
 ```
 
-### Referenz-Anlagenkontext (`PLANT_MASTER_DATA`)
+### Reference Plant Context (`PLANT_MASTER_DATA`)
 
-| Merkmal | Blueprint-Referenz |
+| Attribute | Blueprint Reference |
 |---|---|
-| **Kessel** | Weishaupt `WTC-GW 15-B` (Ausführung W, Nennleistung `15,0 kW`, Mindestleistung `2,0 kW`) |
-| **Systembediengerät** | Weishaupt `WEM-SG` (WEM-Portal deaktiviert, Parameter `10.8.1` JSON-Schnittstelle aktiviert) |
-| **Hydraulik** | Hydraulische Weiche, autarke HK1-Pumpe (Grundfos UPM3 AUTO), 4 Gebäudeebenen (~10 m statische Höhe, Automatikentlüfter DG) |
-| **Container-Ingress** | Standardmäßig `127.0.0.1:3000:3000` (lokal/Reverse-Proxy); alternativ nur `expose: ["3000"]` in einem separaten Proxy-Netz |
+| **Boiler** | Weishaupt `WTC-GW 15-B` (Version W, nominal `15.0 kW`, minimum `2.0 kW`) |
+| **System Controller** | Weishaupt `WEM-SG` (WEM Portal disabled, parameter `10.8.1` JSON interface enabled) |
+| **Hydraulics** | Hydraulic separator, autonomous HK1 pump (Grundfos UPM3 AUTO), 4 building levels (~10 m static head, automatic air vent in attic) |
+| **Container Ingress** | Defaults to `127.0.0.1:3000:3000` (local / reverse proxy); alternatively `expose: ["3000"]` on a dedicated proxy network |
 
 ---
 
-## 2. Backend- & Modul-Architektur (`src/pwa_heizung/`)
+## 2. Backend & Module Architecture (`src/pwa_heizung/`)
 
-Das Backend läuft als einzelner Python-`asyncio`-Prozess (`python3 -m pwa_heizung.server`), der HTTP-API, statische PWA-Auslieferung, 60-Sekunden-Poller, Alert-Entprellung und Web-Push-Versand ohne zusätzliche Daemon-Prozesse vereint. Alle blockierenden SQLite- und JWKS-Operationen werden über `asyncio.to_thread()` vom Event-Loop entkoppelt.
+The backend runs as a single Python `asyncio` process (`python3 -m pwa_heizung.server`) combining the HTTP API, static PWA serving, 60-second background poller, alert debouncing, and Web Push delivery without auxiliary daemons. All blocking SQLite and JWKS calls are offloaded from the event loop via `asyncio.to_thread()`.
 
-| Modul | Verantwortung |
+| Module | Responsibility |
 |---|---|
-| [`server.py`](src/pwa_heizung/server.py) | Prozess-Entrypoint, strukturiertes JSON-Logging auf `stdout`, Start von `aiohttp.web.run_app`. |
-| [`app.py`](src/pwa_heizung/app.py) | `create_app()`-Verdrahtung, Middleware-Kette, Startup-/Cleanup-Hooks, 18 API-Routen und statische PWA-Routen (`Cache-Control: no-cache` auf `/` und `/service-worker.js`). |
-| [`config.py`](src/pwa_heizung/config.py) | Unveränderliche `AppConfig` aus Umgebungsvariablen / `.env`, Bounds-Prüfung, strikte 4-stellige `ADMIN_PIN`-Validierung und Fail-Closed-Prüfung für `REQUIRE_CF_ACCESS=1`. |
-| [`auth.py`](src/pwa_heizung/auth.py) | Security-Header (CSP, HSTS, `X-Frame-Options: DENY`), CSRF-/`Content-Type`-Prüfung, Fail-Closed Cloudflare-Access-RS256-JWT/JWKS-Verifikation (`cryptography`), LAN-PIN-Lockout und Sliding-Window-Rate-Limiter. |
-| [`capi.py`](src/pwa_heizung/capi.py) | Raw-TCP HTTP/1.0-Client (`CanApiClient`), `_bus_lock`-Serialisierung, Last-Write-Wins-Queue, `SET` → `ACK` → `GET`-Verifikation und 8-Byte-CANopen-Fehlerblock-Decoder (`decode_fault_block`). |
-| [`catalog.py`](src/pwa_heizung/catalog.py) | Verifizierter 45-Register-Katalog (`PARAMETERS`, 12 beschreibbare `WRITABLE_PARAMETERS`), Enum-Mappings, Heizkurven-Arithmetik und unveränderliche `PLANT_MASTER_DATA`. |
-| [`collector.py`](src/pwa_heizung/collector.py) | 60s-Hintergrund-Poller (`TelemetryCollector`), Single-Flight-`poll_once()`, Gateway-Sperrerkennung (`healthy`/`degraded`/`locked`), tägliche Retention-Ausführung und `AlertManager`-Anbindung. |
-| [`db.py`](src/pwa_heizung/db.py) | `TelemetryDB` (SQLite 3 WAL, thread-lokale Connections, `0o600`-Dateirechte), 9 Tabellen, 90d/730d-Retention, Mitternachts- & Reset-Plateau-Schutz, Single-Pass-Druckanalyse und Heiz-Effizienz-Index-SSOT mit Intra-Day-Cache. |
-| [`pressure_guard.py`](src/pwa_heizung/pressure_guard.py) | Modus-abhängige 4-Ebenen-Druckbewertung (`Modus A` Heizbetrieb/Ruhe vs. `Modus B` WW-Ladung inkl. `300 s`-Cooldown & Schaltimpuls-Filterung). |
-| [`alert_manager.py`](src/pwa_heizung/alert_manager.py) | Gesamtstatus-Synthese (`build_system_status`), 180s-Entprellung (`AlertManager`), Auto-Clear-Protokollierung, Quittierungs-Respektierung und Recovery-Push. |
-| [`fault_codes.py`](src/pwa_heizung/fault_codes.py) | Weishaupt-Lookup-Tabellen für CAN-Module (`MODULE_NAMES`), Störungen (`F_CODES`) und Warnungen (`W_CODES`) mit sicheren Fallbacks. |
-| [`exporter.py`](src/pwa_heizung/exporter.py) | Zustandslose Voll-Telemetrie-Markdown-Export-Engine (`Management Summary` + 7 Sektionen inkl. 45-Register-Dump, Wartungsprotokoll und historischem Kontext). |
-| [`schedule.py`](src/pwa_heizung/schedule.py) | Bus-freie Ableitung der effektiven Wochen-Zeitprogramme (`hk1`, `ww`) aus den letzten 28 Tagen persistierter Telemetrie im 15-Minuten-Raster. |
-| [`push.py`](src/pwa_heizung/push.py) | W3C-Web-Push-Dienst (`pywebpush`), VAPID-EC-Key-Management (`data/vapid_private_key.pem`, `0o600`), SSRF-Domain-Allowlist und 404/410-Abo-Bereinigung. |
-| [`healthcheck.py`](src/pwa_heizung/healthcheck.py) | Docker-`HEALTHCHECK`-Probe (`python3 -m pwa_heizung.healthcheck`), akzeptiert HTTP `200` und HTTP `503` solange `db_ok === true`. |
-| [`routes_telemetry.py`](src/pwa_heizung/routes_telemetry.py) | Endpunkte `/api/health`, `/api/live`, `/api/history`, `/api/energy`, `/api/efficiency`, `/api/schedule`, `/api/diagnostics`, `/api/events` (`GET`/`POST`), `/api/export` und `/api/poll`. |
-| [`routes_control.py`](src/pwa_heizung/routes_control.py) | Endpunkte `/api/admin/verify`, `/api/control` (`dhw_push`, `mode`, `room_temp`, `heating_curve`) und `/api/rollback` inkl. sofortigem Post-Write-Funktionsgruppen-Read. |
-| [`routes_push.py`](src/pwa_heizung/routes_push.py) | Endpunkte `/api/alerts/ack`, `/api/push/vapid-public-key`, `/api/push/subscribe` und `/api/push/test`. |
+| [`server.py`](src/pwa_heizung/server.py) | Process entrypoint, structured JSON logging to `stdout`, starts `aiohttp.web.run_app`. |
+| [`app.py`](src/pwa_heizung/app.py) | `create_app()` wiring, middleware stack, startup/cleanup hooks, 18 API routes, and static PWA routes (`Cache-Control: no-cache` on `/` and `/service-worker.js`). |
+| [`config.py`](src/pwa_heizung/config.py) | Immutable `AppConfig` loaded from environment / `.env`, bounds checks, strict 4-digit `ADMIN_PIN` validation, and fail-closed validation when `REQUIRE_CF_ACCESS=1`. |
+| [`auth.py`](src/pwa_heizung/auth.py) | Security headers (CSP, HSTS, `X-Frame-Options: DENY`), CSRF/`Content-Type` enforcement, fail-closed Cloudflare Access RS256 JWT/JWKS verification (`cryptography`), LAN PIN lockout, and sliding-window rate limiters. |
+| [`capi.py`](src/pwa_heizung/capi.py) | Raw-TCP HTTP/1.0 client (`CanApiClient`), `_bus_lock` serialization, last-write-wins coalescing queue, `SET` → `ACK` → `GET` verification, and 8-byte CANopen fault block decoder (`decode_fault_block`). |
+| [`catalog.py`](src/pwa_heizung/catalog.py) | Verified 45-register catalog (`PARAMETERS`, 12 writable `WRITABLE_PARAMETERS`), enum mappings, heating curve math, and immutable `PLANT_MASTER_DATA`. |
+| [`collector.py`](src/pwa_heizung/collector.py) | 60s background poller (`TelemetryCollector`), single-flight `poll_once()`, gateway lockout detection (`healthy`/`degraded`/`locked`), daily retention trigger, and `AlertManager` integration. |
+| [`db.py`](src/pwa_heizung/db.py) | `TelemetryDB` (SQLite 3 WAL, thread-local connections, `0o600` file permissions), 9 tables, 90d/730d retention, midnight rollover & reset plateau protection, single-pass pressure analytics, and Heating Efficiency Index SSOT with intra-day cache. |
+| [`pressure_guard.py`](src/pwa_heizung/pressure_guard.py) | Mode-aware 4-level pressure evaluation (`Mode A` heating/idle vs. `Mode B` DHW charging with `300 s` cooldown and switching-impulse filtering). |
+| [`alert_manager.py`](src/pwa_heizung/alert_manager.py) | Overall status synthesis (`build_system_status`), 180s debouncing (`AlertManager`), auto-clear tracking, acknowledgment handling, and recovery push notifications. |
+| [`fault_codes.py`](src/pwa_heizung/fault_codes.py) | Weishaupt lookup tables for CAN modules (`MODULE_NAMES`), faults (`F_CODES`), and warnings (`W_CODES`) with safe fallbacks. |
+| [`exporter.py`](src/pwa_heizung/exporter.py) | Stateless full-telemetry Markdown export engine (`Management Summary` + 7 sections including 45-register dump, maintenance protocol, and historical context; output in German). |
+| [`schedule.py`](src/pwa_heizung/schedule.py) | Bus-free reconstruction of effective weekly schedules (`hk1`, `ww`) from the last 28 days of persisted telemetry in 15-minute slots. |
+| [`push.py`](src/pwa_heizung/push.py) | W3C Web Push service (`pywebpush`), local VAPID EC key management (`data/vapid_private_key.pem`, `0o600`), SSRF domain allowlist, and automatic 404/410 subscription pruning. |
+| [`healthcheck.py`](src/pwa_heizung/healthcheck.py) | Docker `HEALTHCHECK` probe (`python3 -m pwa_heizung.healthcheck`), returning exit code `0` on HTTP `200` and on HTTP `503` as long as `db_ok === true`. |
+| [`routes_telemetry.py`](src/pwa_heizung/routes_telemetry.py) | Endpoints `/api/health`, `/api/live`, `/api/history`, `/api/energy`, `/api/efficiency`, `/api/schedule`, `/api/diagnostics`, `/api/events` (`GET`/`POST`), `/api/export`, and `/api/poll`. |
+| [`routes_control.py`](src/pwa_heizung/routes_control.py) | Endpoints `/api/admin/verify`, `/api/control` (`dhw_push`, `mode`, `room_temp`, `heating_curve`), and `/api/rollback` with immediate post-write functional group reads. |
+| [`routes_push.py`](src/pwa_heizung/routes_push.py) | Endpoints `/api/alerts/ack`, `/api/push/vapid-public-key`, `/api/push/subscribe`, and `/api/push/test`. |
 
 ---
 
-## 3. CanApiJson-Protokoll, Bus-Koordination & SG-Slot-Budget
+## 3. CanApiJson Protocol, Bus Coordination & SG Slot Budget
 
-Der eingebettete Sevenstax-HTTP/1.0-Webserver des WEM-SG ist ressourcenbeschränkt und reagiert empfindlich auf parallele Verbindungen oder unbekannte Parameterabfragen.
+The embedded Sevenstax HTTP/1.0 web server inside the Weishaupt `WEM-SG` is heavily resource-constrained and sensitive to concurrent sockets or unknown register queries.
 
 ```mermaid
 sequenceDiagram
@@ -104,83 +104,83 @@ sequenceDiagram
   participant DB as SQLite WAL (telemetry.db)
 
   C->>API: POST /api/control (JSON, Same-Origin)
-  API->>API: Auth-, Rate-Limit- & Bounds-Prüfung
-  API->>BUS: write_parameter(param, target_val) [Priorität vor Poll]
+  API->>API: Auth, rate-limit & physical bounds check
+  API->>BUS: write_parameter(param, target_val) [priority over poll]
   BUS->>WEM: POST /ajax/CanApiJson.json (CM=03 SET, Connection: close)
   WEM-->>BUS: HTTP/1.0 200 OK (CM=04 ACK)
   BUS->>WEM: POST /ajax/CanApiJson.json (CM=01 GET Read-Back)
   WEM-->>BUS: HTTP/1.0 200 OK (CM=02 Response)
-  BUS->>WEM: POST /ajax/CanApiJson.json (Funktionsgruppen-Read)
-  WEM-->>BUS: HTTP/1.0 200 OK (aktuelle Gruppe)
-  BUS-->>API: WriteVerificationResult + Gruppen-Frames
+  BUS->>WEM: POST /ajax/CanApiJson.json (Functional Group Read)
+  WEM-->>BUS: HTTP/1.0 200 OK (Updated Group)
+  BUS-->>API: WriteVerificationResult + group frames
   API->>DB: upsert_baseline + update_latest_telemetry + log_control_audit
-  API-->>C: HTTP 200 OK (message + aktualisiertes live-Payload)
+  API-->>C: HTTP 200 OK (message + refreshed live payload)
 ```
 
-### Verbindliche Bus- & Protokoll-Invarianten
+### Bus & Protocol Invariants
 
-* **Serialisierung & Timing (`capi.py`)**: Genau ein `asyncio.Lock` (`_bus_lock`), `min_request_interval = 0.35 s`, maximal `5` Parameter pro Request (`max_params_per_request`, Hard-Cap `6`), `request_timeout = 4.0 s`, `post_data_timeout = 0.25 s` nach erstem Body-Byte. Der Client nutzt rohe `asyncio`-TCP-Sockets mit explizitem `Connection: close`, wertet `Content-Length` aus und parst fehlende Längenangaben inkrementell über `json.JSONDecoder().raw_decode()`.
-* **Priorisierung & Coalescing**: Schreibbefehle (`write_parameter`) erhalten Vorrang vor dem 60s-Poll und fassen parallele Schreibanforderungen auf dieselbe `(MI, MX, OX, OS)`-Adresse nach dem Last-Write-Wins-Prinzip zusammen. HTTP `401`/`403` lösen keine Lock-Retries aus.
-* **Verifizierte CAN-Modul-IDs (`MI/MX`)**:
-  * `01/00`: Systemgerät (`SG`)
-  * `02/00`: Heizkreis 1 (`HK1`)
-  * `03/00`: Warmwasser (`WW`)
-  * `07/00`: WTC Feuerungsmanager (`WTC`)
-  * `09/01`: Gateway / Volumenstrom- & Wärmemengen-Sensorik (`WTC`/`VPT`)
-* **SG-Slot-Budget (wichtige Sicherheitsregel)**: Das WEM-SG verwaltet nur ~10 Slots für unbeantwortete CAN-Anfragen (`kraiz/hassio-weishaupt#15`). Jede `CM=0x05`-Antwort auf eine nicht existierende Adresse kann einen Slot bis zum stromlosen Neustart des Kessels belegen. Deshalb werden im Regelbetrieb **ausschließlich die 45 verifizierten Register aus `catalog.py`** abgefragt.
-* **Gateway-Sperrerkennung (`collector.py`)**: Unvollständige Zyklen (`answered < 45`) werden niemals in SQLite persistiert (verhindert falsche `0,0 bar`-Werte). Der Zustand wechselt auf `degraded` (`0 < answered < 45`) oder `locked` (`answered == 0`, reduziert Polling auf einen einzelnen Prüf-Frame alle `300 s`).
+* **Serialization & Timing (`capi.py`)**: A single `asyncio.Lock` (`_bus_lock`), `min_request_interval = 0.35 s`, max `5` parameters per request (`max_params_per_request`, hard cap `6`), `request_timeout = 4.0 s`, and `post_data_timeout = 0.25 s` after the first body byte. The client uses raw `asyncio` TCP sockets with explicit `Connection: close`, honors `Content-Length`, and incrementally parses responses lacking a length header via `json.JSONDecoder().raw_decode()`.
+* **Priority & Coalescing**: Write commands (`write_parameter`) preempt the 60s background poll and coalesce concurrent writes to the same `(MI, MX, OX, OS)` register using last-write-wins semantics. HTTP `401`/`403` errors abort immediately without retry loops under the lock.
+* **Verified CAN Module IDs (`MI/MX`)**:
+  * `01/00`: System controller (`SG`)
+  * `02/00`: Heating circuit 1 (`HK1`)
+  * `03/00`: Domestic hot water (`WW`)
+  * `07/00`: WTC burner controller (`WTC`)
+  * `09/01`: Gateway / flow & thermal energy sensors (`WTC`/`VPT`)
+* **SG Slot Budget (Critical Safety Rule)**: The `WEM-SG` maintains only ~10 internal slots for unanswered CAN queries (`kraiz/hassio-weishaupt#15`). Each `CM=0x05` error response for a non-existent address can permanently occupy a slot until the boiler is power-cycled. Normal operation therefore queries **only the 45 verified registers in `catalog.py`**.
+* **Gateway Lockout Detection (`collector.py`)**: Incomplete poll cycles (`answered < 45`) are never written to SQLite (preventing bogus `0.0 bar` samples and false alarms). The collector transitions to `degraded` (`0 < answered < 45`) or `locked` (`answered == 0`, backing off to a single probe frame every `300 s`).
 
 ---
 
-## 4. Persistenz, Retention & Analytik (`SQLite WAL`)
+## 4. Persistence, Retention & Analytics (`SQLite WAL`)
 
-Die Datenbank liegt unter `data/telemetry.db` (`/app/data/telemetry.db` im Container) mit `PRAGMA journal_mode=WAL`, `PRAGMA synchronous=NORMAL`, `PRAGMA busy_timeout=5000` und automatisch gehärteten `0o600`-Dateiberechtigungen (`db`, `-wal`, `-shm`).
+The database is stored at `data/telemetry.db` (`/app/data/telemetry.db` inside the container) with `PRAGMA journal_mode=WAL`, `PRAGMA synchronous=NORMAL`, `PRAGMA busy_timeout=5000`, and tightened `0o600` file permissions (`db`, `-wal`, `-shm`).
 
-> **Single-Kernel-WAL-Hinweis:** Bei Container-Betrieb auf VM-basierten Docker-Runtimes (z. B. unter macOS/Windows mit VirtioFS) sollte `data/telemetry.db` nicht gleichzeitig direkt vom Host aus geöffnet werden, um `-shm`-Index-Divergenzen auszuschließen. Backups/Queries im laufenden Betrieb über die HTTP-API oder innerhalb des Containers (`docker exec pwa-heizung ...`) ausführen.
+> **Single-Kernel WAL Rule:** On VM-backed Docker runtimes (such as macOS or Windows with VirtioFS), do not open `data/telemetry.db` directly from the host OS while the container is running to avoid `-shm` index divergence across kernels. Run queries or backups via the HTTP API or inside the container (`docker exec pwa-heizung ...`).
 
-### Tabellen-Übersicht (9 Tabellen)
+### Database Schema (9 Tables)
 
-| Tabelle | Zweck & Besonderheiten |
+| Table | Purpose & Behavior |
 |---|---|
-| `telemetry` | 53 Spalten (`TELEMETRY_COLUMNS`, alle 45 CAPI-Register + abgeleitete Werte), `timestamp INTEGER PRIMARY KEY`. |
-| `parameter_baseline` | Unveränderliche Erstwerte (`initial_raw_hex`, `initial_decoded`) + aktueller Stand (`last_*`) für die 12 beschreibbaren Parameter; Basis für `POST /api/rollback`. |
-| `control_audit` | Vollständiges Schreib- & PIN-Audit (`actor`, `action`, `param_key`, `old_value`, `requested_value`, `verified_value`, `status`, `latency_ms`), `sanitize_audit_text`-bereinigt. |
-| `waermemenge_tag` | Tägliche Wärmemengen (`Heizung`, `Warmwasser`, `Gesamt`) aus den Vortagesregistern `09/01/2626..2628`, gebucht auf `T-1`. |
-| `waermemenge_monat` | Monatliche Wärmemengen-Bilanz (optionaler Auto-Import aus `data/waermemengen_monate.csv` + automatisches Tages-Rollup). |
-| `waermemenge_jahr` | Jährliche Wärmemengen-Bilanz (optionaler Auto-Import aus `data/waermemengen_jahre.csv` + laufendes Rollup). |
-| `alert_acknowledgements` | Manuell quittierte/gemutete Warnungen (z. B. `W1`, `P_LOW`). |
-| `push_subscriptions` | Aktive W3C-Web-Push-Endpunkte pro `device_id` (`endpoint`, `p256dh`, `auth`, `active`). |
-| `system_events` | Wartungs- und Anlagen-Logbuch (`maintenance`, `refill`, `inspection`, `note`) mit automatischem Ist-Metrik-Snapshot (`pressure_bar`, `fan_rpm`, `operating_hours`, `starts`). |
+| `telemetry` | 53 columns (`TELEMETRY_COLUMNS`, covering all 45 CAPI registers + derived fields), `timestamp INTEGER PRIMARY KEY`. |
+| `parameter_baseline` | Immutable initial register snapshot (`initial_raw_hex`, `initial_decoded`) + latest values (`last_*`) for the 12 writable parameters; powers `POST /api/rollback`. |
+| `control_audit` | Full write & PIN audit trail (`actor`, `action`, `param_key`, `old_value`, `requested_value`, `verified_value`, `status`, `latency_ms`), sanitized via `sanitize_audit_text`. |
+| `waermemenge_tag` | Daily thermal energy (`Heizung`, `Warmwasser`, `Gesamt`) from yesterday counters `09/01/2626..2628`, attributed to `T-1`. |
+| `waermemenge_monat` | Monthly thermal energy totals (optional auto-import from `data/waermemengen_monate.csv` + daily rollup). |
+| `waermemenge_jahr` | Yearly thermal energy totals (optional auto-import from `data/waermemengen_jahre.csv` + ongoing rollup). |
+| `alert_acknowledgements` | Manually acknowledged/muted warnings (e.g. `W1`, `P_LOW`). |
+| `push_subscriptions` | Active W3C Web Push endpoints per `device_id` (`endpoint`, `p256dh`, `auth`, `active`). |
+| `system_events` | Maintenance and system logbook (`maintenance`, `refill`, `inspection`, `note`) with automatic live metric snapshot (`pressure_bar`, `fan_rpm`, `operating_hours`, `starts`). |
 
-### Zentrale Daten- & Analyse-Engines
+### Core Data & Analytics Engines
 
-* **Gestaffelte Retention (`TelemetryDB.apply_retention()`)**: Volle `60 s`-Auflösung für `90 Tage`, tägliche Verdichtung für Tag `90–730` auf `15-Minuten`-Buckets (`ROUND(AVG(...), 2)` für analoge Messwerte, `MAX(...)` für Zähler/Phasen/Fehler), Löschung nach `730 Tagen`. `waermemenge_*`, `parameter_baseline`, `control_audit` und `system_events` bleiben dauerhaft erhalten.
-* **Mitternachts- & Reset-Schutz bei Wärmemengen**: Eine Schutzzone (`22:45–00:15` Uhr `Europe/Berlin`) verhindert Überschreibungen durch den vorgehenden Kessel-Tageswechsel. `_extract_stable_day_plateaus()` erkennt untertägige Kessel-Neustarts, filtert 1-Poll-Glitches, verlangt eine 2-Poll-Bestätigung im Echtzeitbetrieb und plausibilisiert gegen das physikalische VPT-Tagesintegral.
-* **Modus-abhängiger Anlagendruck-Wächter (`pressure_guard.py`)**:
-  * **Modus A (Heizbetrieb / Ruhe)**: Optimal `1,50–1,85 bar`, Toleranz `1,86–2,10 bar`, Nachfüllbereich `1,20–1,49 bar`, Erhöht `2,11–2,35 bar`, Kritisch `< 1,20 bar` (ab `>= 3` zusammenhängenden Samples bzw. sofort `< 0,85 bar`) oder `> 2,35 bar`.
-  * **Modus B (WW-Ladung, `300 s`-Cooldown oder Kessel `>= 55 °C`)**: Optimal `1,30–1,85 bar` (`Optimal (WW-Betrieb)`), Saugimpulse `0,85–1,29 bar` für `<= 2` Samples (`<= 120 s`) werden als `switching_impulse` (`severity="ok"`) klassifiziert und lösen weder `P_CRIT_LOW` noch HTTP `503` auf `/api/health` aus.
-* **Witterungsbereinigter Heiz-Effizienz-Index (`kWh/K`)**: Gemeinsamer Helper `TelemetryDB._compute_daily_heating_efficiency()` berechnet für abgeschlossene `Europe/Berlin`-Kalendertage `waermemenge_tag(Heizung) / max(2.0, T_raum - Ø_Außen)`. `GET /api/efficiency` nutzt einen In-Memory-Signatur-Cache, liefert `7d`/`30d`/`Saison`-KPIs (Saisonstart 1. September), monatliche Aggregation und Wartungsmarker.
-* **Bus-freies Zeitprogramm (`schedule.py`)**: Rekonstruiert aus 28 Tagen SQLite-Historie das effektive 15-Minuten-Schaltprogramm für `hk1` und `ww` (5-Minuten-API-Cache, `0` zusätzliche CAPI-Bus-Requests).
-* **Voll-Telemetrie-Markdown-Export (`exporter.py`)**: Generiert über `GET /api/export?format=markdown` (optional `&fresh=1`) oder `POST /api/poll` ein strukturiertes Dokument für KI-Auswertungen mit 4-Punkt-`Management Summary` (ohne CAPI-Hex) und 7 Sektionen (Betriebsmodi, Temperaturen/Hydraulik, Brenner/Pumpen, Heizkurve, Energie & Wartungsprotokoll, 45-Register-Dump, SQLite-Historie & bereinigte `8h`/`24h`/`7d`-Druckanalytik).
+* **Tiered Retention (`TelemetryDB.apply_retention()`)**: Full `60 s` resolution for `90 days`, daily compaction for days `90–730` into `15-minute` buckets (`ROUND(AVG(...), 2)` for analog values, `MAX(...)` for counters/phases/faults), deletion after `730 days`. `waermemenge_*`, `parameter_baseline`, `control_audit`, and `system_events` are retained indefinitely.
+* **Midnight Rollover & Counter-Reset Protection**: A guard window (`22:45–00:15` `Europe/Berlin`) prevents corruption from the boiler's early midnight rollover. `_extract_stable_day_plateaus()` detects mid-day boiler reboots, filters 1-poll bus glitches, requires 2-poll confirmation in live operation, and cross-checks sums against the physical VPT daily thermal integral.
+* **Mode-Aware Water Pressure Guard (`pressure_guard.py`)**:
+  * **Mode A (Heating / Idle)**: Optimal `1.50–1.85 bar`, Tolerance `1.86–2.10 bar`, Low/Refill `1.20–1.49 bar`, Elevated `2.11–2.35 bar`, Critical `< 1.20 bar` (`>= 3` consecutive samples, or immediately `< 0.85 bar`) or `> 2.35 bar`.
+  * **Mode B (DHW Charging, `300 s` Cooldown, or Boiler `>= 55 °C`)**: Optimal `1.30–1.85 bar`, short 3-way valve suction impulses (`0.85–1.29 bar` for `<= 2` samples / `<= 120 s`) are classified as `switching_impulse` (`severity="ok"`) and trigger neither `P_CRIT_LOW` nor HTTP `503` on `/api/health`.
+* **Weather-Normalized Heating Efficiency Index (`kWh/K`)**: Shared helper `TelemetryDB._compute_daily_heating_efficiency()` computes `waermemenge_tag(Heizung) / max(2.0, T_room - avg_outdoor)` for completed `Europe/Berlin` calendar days. `GET /api/efficiency` uses an in-memory signature cache and returns `7d`/`30d`/`Season` KPIs (season starting September 1), monthly aggregations, and maintenance markers.
+* **Bus-Free Schedule Derivation (`schedule.py`)**: Reconstructs effective 15-minute weekly switching schedules for `hk1` and `ww` from 28 days of persisted telemetry (5-minute API cache, `0` extra bus reads).
+* **Full Telemetry Markdown Export (`exporter.py`)**: `GET /api/export?format=markdown` (optional `&fresh=1`) and `POST /api/poll` render a structured report tailored for pasting into AI chats: 4-bullet `Management Summary` (free of raw CAPI hex) plus 7 sections (operating modes, temperatures/hydraulics, burner/pumps, heating curve, energy & maintenance log, 45-register dump, SQLite history & cleaned `8h`/`24h`/`7d` pressure analytics).
 
 ---
 
-## 5. Frontend- & PWA-Architektur (`client/`, `pwa-heizung-v37`)
+## 5. Frontend & PWA Architecture (`client/`, `pwa-heizung-v37`)
 
-Das Frontend ist vollständig **Zero-Tailwind** und **Zero-Build** — reines HTML5, modernes Vanilla-CSS mit 7 Cascade Layers und 10 zyklenfreie ES6-Module plus lokal gebündeltem `uPlot 1.6.31`.
+The frontend is completely **zero-Tailwind** and **zero-build** — plain HTML5, modern Vanilla CSS with 7 Cascade Layers, 10 cycle-free ES6 modules, and locally vendored `uPlot 1.6.31`. All UI labels and help topics are written in German.
 
 ```mermaid
 flowchart LR
   subgraph Shell["Adaptive Dual-Platform App Shell"]
-    MOB["Mobile (< 900 px)\n• .mobile-header (2 Icon-Buttons)\n• --ios-standalone-top-extra: 1.5rem\n• Floating .mobile-tab-bar (4 Tabs)"]
-    DESK["Desktop (>= 900 px)\n• 248 px .desktop-sidebar\n• Live-Mini-Ticker (#sb-*)\n• 2-Spalten-Workspace"]
+    MOB["Mobile (< 900 px)\n• .mobile-header (2 icon buttons)\n• --ios-standalone-top-extra: 1.5rem\n• Floating .mobile-tab-bar (4 tabs)"]
+    DESK["Desktop (>= 900 px)\n• 248 px .desktop-sidebar\n• Live mini ticker (#sb-*)\n• 2-column workspace"]
   end
 
-  subgraph Views["4 Produktiv-Ansichten (client/index.html)"]
-    V1["1. Übersicht\nThermischer Dial · 2x2 Widgets\n4-Knoten-Hydraulik-SVG + Inspektor"]
-    V2["2. Heizkurve\nMulti-Preset-SVG · Stepper\nAbgeleitetes Zeitprogramm"]
-    V3["3. Analyse\nuPlot Zeitreihen · Brennwert\nHeiz-Effizienz (kWh/K) · WEM-Archiv"]
-    V4["4. Diagnose\nInset-Listen · Stammdaten\nLogbuch · Web-Push · Theme"]
+  subgraph Views["4 Views (client/index.html)"]
+    V1["1. Übersicht\nThermal Dial · 2x2 Widgets\n4-Node Hydraulics SVG + Inspector"]
+    V2["2. Heizkurve\nMulti-Preset SVG · Steppers\nDerived Weekly Schedule"]
+    V3["3. Analyse\nuPlot Time Series · Condensing\nHeating Efficiency (kWh/K) · Energy Archive"]
+    V4["4. Diagnose\nInset Lists · Plant Info\nLogbook · Web Push · Theme"]
   end
 
   subgraph Layers["CSS Cascade Layers (app.css)"]
@@ -191,34 +191,34 @@ flowchart LR
   Layers --> Views
 ```
 
-### Zentrale Frontend-Prinzipien (durch `tests/test_ui_assets.py` abgesichert)
+### Frontend Architecture Invariants (Guarded by `tests/test_ui_assets.py`)
 
-* **CSS Cascade Layers (`client/assets/app.css`)**: Strikt geordnete Layer `@layer reset, tokens, layout, components, charts, dialogs, accessibility;` ohne Tailwind-Utilities und ohne `!important`-Dark-Mode-Overrides.
-* **Zwei-Schichten-Liquid-Glass**: `backdrop-filter` ist ausschließlich auf funktionalem Chrome erlaubt (`.glass-chrome`, `.toast`, `dialog.app-dialog::backdrop`) und auf Inhalts-Karten verboten.
-* **Theme-Engine (`theme-init.js`, `js/theme.js`)**: Anti-FOUC-Initialisierung vor First Paint; synchronisiert `System` / `Dunkel` / `Hell`, `<meta name="theme-color">` und WebKit-sichere SVG-Gradienten.
-* **10 modulare ES6-Dateien (`client/assets/js/*.js`)**: `state.js`, `theme.js`, `dialogs.js`, `help.js` (13 `HELP_TOPICS`), `hydraulics.js`, `curve.js`, `schedule.js`, `analytics.js`, `push.js`, `live.js`, orchestriert durch `client/assets/app.js`.
-* **Guarded Writes über `<dialog closedby="any">`**: Betriebsmodus-Wechsel, `1× WW-Push` und Baseline-Rollback laufen über `#mode-confirm-dialog` mit `autofocus` auf *Abbrechen* — kein `window.confirm()`.
-* **Asset-Parität (`pwa-heizung-v37`)**: `client/service-worker.js`, `client/index.html`, `app.js` und alle `js/*.js`-Importe teilen die Cache-Version `?v=37`.
-
----
-
-## 6. Sicherheit, Authentifizierung & Alerting
-
-* **Fail-Closed Cloudflare Access (`auth.py`)**: Bei `REQUIRE_CF_ACCESS=1` verweigert `AppConfig` den Start ohne `CF_TEAM_DOMAIN` und `CF_EXPECTED_AUD`. Jede Anfrage (außer lokalem `/api/health` ohne Cloudflare-Header) erfordert ein RS256-signiertes `Cf-Access-Jwt-Assertion`-JWT (bzw. `CF_Authorization`-Cookie), das gegen die Cloudflare-JWKS via `cryptography` sowie gegen `ALLOWED_EMAILS` geprüft wird.
-* **Zweistufiges Rollenmodell**:
-  * **Haushalt**: Lesen aller Ansichten/Exporte, `dhw_push`, `mode`, `room_temp` (`16,0–25,0 °C` in `0,5 °C`-Schritten), `POST /api/events`, `POST /api/alerts/ack`, Web-Push.
-  * **Admin (`ADMIN_EMAIL` im verifizierten JWT oder LAN-only `X-Admin-Pin`)**: `heating_curve` (`komfort`/`normal`/`absenk`, Steilheit `0,2–3,5`, Verschiebung `-10..+10 K`, Vorlauf `25,0–75,0 °C`) und `POST /api/rollback`. Die 4-stellige Admin-PIN ist ausschließlich im lokalen LAN (`REQUIRE_CF_ACCESS=0` und ohne Cloudflare-Header) erlaubt und gegen Brute-Force geschützt (`5` Fehlversuche / `15 Min.` Lockout).
-* **Transport- & Anwendungs-Härtung**:
-  * Security-Header auch auf `HTTPException` (`CSP`, `X-Frame-Options: DENY`, `HSTS`, `Cache-Control: no-store` auf `/api/*`).
-  * Alle schreibenden `/api/*`-Routen erzwingen `Content-Type: application/json` (`HTTP 415`) und Same-Origin-`Sec-Fetch-Site`/`Origin`-Prüfung (`HTTP 403`).
-  * Rate-Limits: `20 Req/60 s` auf `/api/control`, `/api/rollback` und `/api/events`; `10 Req/60 s` auf `/api/push/test`; `10 s` Cooldown auf `POST /api/poll` und `GET /api/export?fresh=1`.
-  * Rohe CAPI-Hex-Injektionen (`vg`/`raw_hex`) werden mit `HTTP 400` abgelehnt.
-* **Alert-Entprellung & Web-Push (`alert_manager.py`, `push.py`)**: Neue Warnungen/Störungen werden `180 s` (`ALERT_DEBOUNCE_SECONDS`) beobachtet; selbst-quittierte Glitches lösen keinen Push aus. Anhaltende Alarme sowie deren Behebung (*Recovery*) werden parallel über W3C Web-Push an erlaubte Browser-Gateways (`web.push.apple.com`, `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `notify.windows.com`) zugestellt.
+* **CSS Cascade Layers (`client/assets/app.css`)**: Strictly ordered `@layer reset, tokens, layout, components, charts, dialogs, accessibility;` without Tailwind utilities or `!important` dark-mode overrides.
+* **Two-Layer Liquid Glass**: `backdrop-filter` is restricted to functional chrome (`.glass-chrome`, `.toast`, `dialog.app-dialog::backdrop`) and disallowed on content cards.
+* **Theme Engine (`theme-init.js`, `js/theme.js`)**: Anti-FOUC boot before first paint; syncs `System` / `Dark` / `Light`, `<meta name="theme-color">`, and WebKit-safe SVG gradients.
+* **10 Modular ES6 Files (`client/assets/js/*.js`)**: `state.js`, `theme.js`, `dialogs.js`, `help.js` (13 `HELP_TOPICS`), `hydraulics.js`, `curve.js`, `schedule.js`, `analytics.js`, `push.js`, and `live.js`, orchestrated by `client/assets/app.js`.
+* **Guarded Writes via `<dialog closedby="any">`**: Mode switches, `1x WW-Push`, and baseline rollbacks require confirmation via `#mode-confirm-dialog` with `autofocus` on *Cancel* (no `window.confirm()`).
+* **Asset Cache Parity (`pwa-heizung-v37`)**: `client/service-worker.js`, `client/index.html`, `app.js`, and all `js/*.js` imports share the `?v=37` cache-busting query string.
 
 ---
 
-## 7. Deployment, Container-Hardening & Backup
+## 6. Security, Authentication & Alerting
 
-* **Gehärteter Container (`Dockerfile`, `docker-compose.yml`)**: `python:3.12-alpine` per SHA-256-Digest gepinnt, Laufzeitpakete in `requirements.txt` fixiert, Ausführung als `appuser` (`UID 10001`), `read_only: true`, `/tmp` als `32m` `noexec,nosuid`-`tmpfs`, `cap_drop: [ALL]`, `no-new-privileges:true`, `mem_limit: 100m`, `pids_limit: 100`.
-* **Wartungssicherer Docker-`HEALTHCHECK` (`healthcheck.py`)**: Führt alle `30 s` `python3 -m pwa_heizung.healthcheck` gegen `http://127.0.0.1:3000/api/health` aus. HTTP `200` **und** HTTP `503` mit `db_ok === true` liefern Exit-Code `0`, sodass geplante Kesselwartungen den Container nicht fälschlich als `unhealthy` markieren.
-* **Empfohlenes Backup-Muster**: Im laufenden Container einen atomaren SQLite-Snapshot via `sqlite3.Connection.backup()` erstellen und gemeinsam mit `.env` sowie `data/vapid_private_key.pem` verschlüsselt sichern, damit Web-Push-Abos nach einem Restore erhalten bleiben.
+* **Fail-Closed Cloudflare Access (`auth.py`)**: With `REQUIRE_CF_ACCESS=1`, `AppConfig` refuses to start unless both `CF_TEAM_DOMAIN` and `CF_EXPECTED_AUD` are set. Every request (except local `/api/health` without Cloudflare headers) requires an RS256-signed `Cf-Access-Jwt-Assertion` JWT (or `CF_Authorization` cookie), verified against Cloudflare JWKS via `cryptography` and checked against `ALLOWED_EMAILS`.
+* **Two-Tier Authorization**:
+  * **Household**: Read access to all views/exports plus `dhw_push`, `mode`, `room_temp` (`16.0–25.0 °C` in `0.5 °C` steps), `POST /api/events`, `POST /api/alerts/ack`, and Web Push.
+  * **Admin (`ADMIN_EMAIL` in verified JWT or LAN-only `X-Admin-Pin`)**: `heating_curve` (`komfort`/`normal`/`absenk`, slope `0.2–3.5`, offset `-10..+10 K`, design flow `25.0–75.0 °C`) and `POST /api/rollback`. The 4-digit Admin PIN is strictly limited to local LAN requests (`REQUIRE_CF_ACCESS=0` and no Cloudflare proxy headers) and brute-force protected (`5` failed attempts / `15 min` lockout).
+* **Transport & Application Hardening**:
+  * Baseline security headers applied even on `HTTPException` (`CSP`, `X-Frame-Options: DENY`, `HSTS`, `Cache-Control: no-store` on `/api/*`).
+  * All mutating `/api/*` routes enforce `Content-Type: application/json` (`HTTP 415`) and same-origin `Sec-Fetch-Site`/`Origin` checks (`HTTP 403`).
+  * Rate limits: `20 req/60 s` on `/api/control`, `/api/rollback`, and `/api/events`; `10 req/60 s` on `/api/push/test`; `10 s` cooldown on `POST /api/poll` and `GET /api/export?fresh=1`.
+  * Raw CAPI hex injection fields (`vg`/`raw_hex`) are rejected with `HTTP 400`.
+* **Alert Debouncing & Web Push (`alert_manager.py`, `push.py`)**: New faults/warnings are debounced for `180 s` (`ALERT_DEBOUNCE_SECONDS`); self-clearing boiler glitches are suppressed and logged as auto-cleared. Sustained unmuted alerts and recovery events are dispatched via W3C Web Push strictly to allowlisted browser push gateways (`web.push.apple.com`, `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `notify.windows.com`).
+
+---
+
+## 7. Deployment, Container Hardening & Backup
+
+* **Hardened Container (`Dockerfile`, `docker-compose.yml`)**: `python:3.12-alpine` pinned by SHA-256 digest, runtime dependencies pinned in `requirements.txt`, non-root `appuser` (`UID 10001`), `read_only: true`, `/tmp` mounted as `32m` `noexec,nosuid` `tmpfs`, `cap_drop: [ALL]`, `no-new-privileges:true`, `mem_limit: 100m`, and `pids_limit: 100`.
+* **Maintenance-Safe Docker `HEALTHCHECK` (`healthcheck.py`)**: Runs `python3 -m pwa_heizung.healthcheck` against `http://127.0.0.1:3000/api/health` every `30 s`. Both HTTP `200` and HTTP `503` with `db_ok === true` return exit code `0`, preventing scheduled boiler maintenance from marking the container `unhealthy`.
+* **Recommended Backup Pattern**: Take an atomic in-container SQLite snapshot via `sqlite3.Connection.backup()` and back it up encrypted together with `.env` and `data/vapid_private_key.pem` so Web Push subscriptions survive restores.
