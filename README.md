@@ -29,11 +29,11 @@ See [`architecture.md`](architecture.md) for the full system, protocol, database
 ## Technical Highlights
 
 * **Raw-TCP HTTP/1.0 CAPI Client & `CM=0x05` Lockout Guard (`capi.py`, `collector.py`)**: A single `asyncio.Lock` serializes all requests to the boiler's resource-constrained Sevenstax embedded web server (`Connection: close`, `latin1` decoding, incremental `raw_decode` when `Content-Length` is omitted, write prioritization, `ACK` + read-back verification). Gateway lockout detection (`healthy`/`degraded`/`locked`) guards against the known Weishaupt slot exhaustion bug (`kraiz/hassio-weishaupt#15`) and never persists partial poll frames.
-* **WEM Midnight Rollover & Counter-Reset Fix (`db.py`)**: A rollover guard window (`22:45–00:15` `Europe/Berlin`), plateau detection for mid-day boiler reboots, and VPT daily thermal integral cross-checks prevent corrupted daily heat energy totals when the boiler rolls over early.
+* **WEM Midnight Rollover & Counter-Reset Fix (`db.py`)**: An unconditional rollover guard window (`22:45–00:14` `Europe/Berlin`, `minute < 15`), self-healing midnight repair, plateau detection for mid-day boiler reboots, and VPT daily thermal integral cross-checks prevent corrupted daily heat energy totals when the boiler rolls over early.
 * **Bus-Free Schedule Reconstruction (`schedule.py`)**: Derives effective weekly switching schedules (`HK1` & `WW`) in 15-minute slots purely from the last 28 days of persisted SQLite telemetry — requiring **zero extra bus requests**.
 * **AI Markdown Export Engine (`exporter.py`)**: One-click dialog (optionally preceded by a fresh live poll) generating a structured Markdown report (4-bullet `Management Summary` + 7 sections including 45-register dump, weather-normalized Heating Efficiency Index `kWh/K`, 3-point median pressure filtering, and DHW standby night-loss analysis) ready to paste into an LLM chat.
 * **Zero-Tailwind / Zero-Build Apple-Native PWA (`client/`)**: Plain HTML5, 7 CSS Cascade Layers, 10 ES6 modules, locally vendored `uPlot 1.6.31`, interactive 4-node hydraulic SVG, 13 contextual `ⓘ` help dialogs, W3C Web Push (`pywebpush`), and 180s alert debouncing (`alert_manager.py`).
-* **Lean Read-Only Container (`Dockerfile`, `docker-compose.yml`)**: Single-process Python 3.12 (`aiohttp` + SQLite 3 WAL), ~30–42 MiB RSS (`mem_limit: 100m`, `pids_limit: 100`, `read_only: true`, `cap_drop: [ALL]`, non-root `appuser`, maintenance-safe `HEALTHCHECK`).
+* **Lean Multi-Stage Read-Only Container (`Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.github/dependabot.yml`)**: Single-process Python 3.12 (`python:3.12.16-alpine@sha256`, `apk upgrade --no-cache`, `--no-deps` install from `requirements.txt`, `pip`/`ensurepip` stripped from runtime, weekly Dependabot updates with `7d` cooldown), ~30–42 MiB RSS (`mem_limit: 100m`, `pids_limit: 100`, `read_only: true`, `cap_drop: [ALL]`, non-root `appuser`, maintenance-safe `HEALTHCHECK`).
 
 ---
 
@@ -114,17 +114,66 @@ On startup, `TelemetryDB.init_schema()` automatically imports `data/waermemengen
 
 ---
 
+## Configuration & Environment Variables
+
+All runtime settings are loaded centrally via `AppConfig.from_env()` from `.env` and process environment variables (see [`.env.example`](.env.example)):
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `BOILER_HOST` / `BOILER_PORT` | `192.168.51.2` / `80` | Weishaupt `CanApiJson` host IP and TCP port. |
+| `BOILER_USER` / `BOILER_PASSWORD` | `admin` / *(empty)* | HTTP Basic Auth credentials for the `WEM-SG` controller. |
+| `REQUIRE_CF_ACCESS` | `1` (Compose) / `0` (local without `CF_EXPECTED_AUD`) | Fail-closed Cloudflare Access RS256 JWT enforcement (requires `CF_TEAM_DOMAIN` and `CF_EXPECTED_AUD`). |
+| `CF_TEAM_DOMAIN` / `CF_EXPECTED_AUD` | *(empty)* | Cloudflare Zero Trust team domain (`your-team.cloudflareaccess.com`) and application audience tag. |
+| `ADMIN_EMAIL` / `ALLOWED_EMAILS` | *(empty)* | Admin email and comma-separated household email allowlist for verified JWTs (e.g. `owner@example.com`). |
+| `ADMIN_PIN` | *(empty)* | Strict 4-digit numeric Admin PIN (LAN-only when `REQUIRE_CF_ACCESS=0`; 5-try / 15-min lockout). |
+| `POLL_INTERVAL_S` / `STALE_THRESHOLD_S` | `60` / `180` | Background poll interval (`>= 15 s`) and stale threshold (`>= 60 s`). |
+| `NOMINAL_POWER_KW` / `MIN_POWER_KW` | `15.0` / `2.0` | Boiler rated nominal and minimum thermal output for modulation KPIs. |
+| `HOST` / `PORT` / `DB_PATH` / `STATIC_DIR` | `0.0.0.0` / `3000` / `data/telemetry.db` / `client` | HTTP bind address, SQLite WAL path, and static PWA directory. |
+| `ENABLE_BACKGROUND_POLLER` | `1` | Enables the 60s collector loop (`0` for tests/dry runs). |
+| `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Auto PEM in `data/` / `mailto:owner@example.com` | Optional static EC VAPID private key (PEM or URL-safe Base64) and Web Push subject. |
+| `ALERT_DEBOUNCE_SECONDS` | `180` | Debounce window before sending Web Push notifications for new alerts. |
+| `SCHEDULE_TZ` | `Europe/Berlin` | Timezone for derived weekly schedules (`GET /api/schedule`). |
+
+---
+
+## HTTP API Summary
+
+All mutating `POST /api/*` routes require `Content-Type: application/json` (`HTTP 415`) and pass same-origin `Origin`/`Sec-Fetch-Site` validation (`HTTP 403`).
+
+| Endpoint | Access | Summary |
+|---|---|---|
+| `GET /api/health` | Local / proxy network | Health status (`boiler_online`, `last_poll_age_s`, `fault_code`, `water_pressure_bar`, `db_ok`, `gateway_state`; HTTP `200` or `503`). |
+| `GET /api/live` | Household | Latest 60s telemetry snapshot, hydraulic/condensing KPIs, mode-aware `pressure_guard`, 24h VPT integral, and system/gateway status. |
+| `GET /api/history?range=...` | Household | Time-series data for `uPlot` (`24h`, `7d`, `30d`, `90d`, `365d`, `all`; invalid values return `HTTP 400`). |
+| `GET /api/energy` | Household | Cumulative thermal energy (`Tag`, `Monat`, `Jahr`) and 24h burner cycling/integral metrics. |
+| `GET /api/efficiency` | Household | Weather-normalized Heating Efficiency Index (`kWh/K`) with `7d`/`30d`/season KPIs, daily series, and monthly table. |
+| `GET /api/schedule?circuit=hk1\|ww` | Household | Weekly 15-minute schedule derived from the last 28 days of telemetry (5-min cache, zero bus reads). |
+| `GET /api/diagnostics` | Household | CAPI latency, CANopen fault block, SQLite WAL stats, `parameter_baseline`, `control_audit`, `system_events`, push count, and `plant_info`. |
+| `GET` / `POST /api/events` | Household | Read or record maintenance/refill/inspection logbook entries with automatic live telemetry snapshot (`20 req/60 s`). |
+| `GET /api/export?format=csv\|json\|markdown` | Household | Export telemetry as CSV, JSON, or full 7-section Markdown report (`&fresh=1` optional, `10 s` cooldown). |
+| `POST /api/poll` | Household | Trigger single-flight CAPI poll (`10 s` cooldown) returning fresh telemetry and Markdown export. |
+| `POST /api/admin/verify` | LAN-only | Verify 4-digit Admin PIN (`5` attempts / `15 min` lockout, `HTTP 429` + `Retry-After`). |
+| `POST /api/control` | Household / Admin (`heating_curve`) | Validated boiler write (`dhw_push`, `mode`, `room_temp`, `heating_curve`) with `ACK` + read-back verification (`20 req/60 s`). |
+| `POST /api/rollback` | Admin | Restore one or all writable parameters to their captured `parameter_baseline` (`20 req/60 s`). |
+| `POST /api/alerts/ack` | Household | Acknowledge (`ack`) or unmute (`unack`) an active warning code. |
+| `GET /api/push/vapid-public-key` | Household | Fetch public EC VAPID key for `PushManager.subscribe()`. |
+| `POST /api/push/subscribe` | Household | Register/update W3C Web Push subscription with SSRF allowlist (`20 req/60 s`, max `32` active subscriptions). |
+| `POST /api/push/test` | Household | Send a test Web Push notification (`10 req/60 s`). |
+
+---
+
 ## Project Structure
 
 | Path | Contents |
 |---|---|
-| `src/pwa_heizung/` | Backend package (18 modules: `server.py`, `app.py`, `auth.py`, `capi.py`, `catalog.py`, `collector.py`, `config.py`, `db.py`, `pressure_guard.py`, `alert_manager.py`, `fault_codes.py`, `exporter.py`, `schedule.py`, `push.py`, `healthcheck.py`, `routes_*.py`). |
+| `src/pwa_heizung/` | Backend package (19 modules including `__init__.py`: `server.py`, `app.py`, `auth.py`, `capi.py`, `catalog.py`, `collector.py`, `config.py`, `db.py`, `pressure_guard.py`, `alert_manager.py`, `fault_codes.py`, `exporter.py`, `schedule.py`, `push.py`, `healthcheck.py`, `routes_*.py`). |
 | `client/` | Standalone zero-Tailwind PWA (`index.html`, `manifest.json`, `service-worker.js`, `assets/app.css`, `assets/app.js`, `assets/theme-init.js`, 10 modules under `assets/js/`, `assets/vendor/uPlot.*`, `assets/icons/`). |
 | `data/` | Local persistence directory (`.gitkeep` + fictional template `example_waermemengen_monate.csv`; real DBs, keys, and CSVs are gitignored). |
 | `screenshots/` | Anonymized browser screenshots rendered against synthetic E2E mock data. |
 | `scripts/` | Helper scripts (`e2e_server.py`, `generate_pwa_icons.py`, `discover_time_programs.py`). |
 | `tests/` | Automated test suite (16 test modules including security and CSS architecture guards). |
 | [`architecture.md`](architecture.md) | Detailed architecture, protocol, database, and security specification. |
+| [`CHANGELOG.md`](CHANGELOG.md) | Chronological record of notable blueprint changes. |
 
 ---
 

@@ -65,7 +65,7 @@ flowchart TD
 
 ## 2. Backend & Module Architecture (`src/pwa_heizung/`)
 
-The backend runs as a single Python `asyncio` process (`python3 -m pwa_heizung.server`) combining the HTTP API, static PWA serving, 60-second background poller, alert debouncing, and Web Push delivery without auxiliary daemons. All blocking SQLite and JWKS calls are offloaded from the event loop via `asyncio.to_thread()`.
+The backend (`19` Python modules including `__init__.py`) runs as a single Python `asyncio` process (`python3 -m pwa_heizung.server`) combining the HTTP API, static PWA serving, 60-second background poller, alert debouncing, and Web Push delivery without auxiliary daemons. All blocking SQLite and JWKS calls are offloaded from the event loop via `asyncio.to_thread()`.
 
 | Module | Responsibility |
 |---|---|
@@ -119,7 +119,7 @@ sequenceDiagram
 
 ### Bus & Protocol Invariants
 
-* **Serialization & Timing (`capi.py`)**: A single `asyncio.Lock` (`_bus_lock`), `min_request_interval = 0.35 s`, max `5` parameters per request (`max_params_per_request`, hard cap `6`), `request_timeout = 4.0 s`, and `post_data_timeout = 0.25 s` after the first body byte. The client uses raw `asyncio` TCP sockets with explicit `Connection: close`, honors `Content-Length`, and incrementally parses responses lacking a length header via `json.JSONDecoder().raw_decode()`.
+* **Serialization, Timing & Sentinel Decoding (`capi.py`)**: A single `asyncio.Lock` (`_bus_lock`), `min_request_interval = 0.35 s`, max `5` parameters per request (`max_params_per_request`, hard cap `6`), `request_timeout = 4.0 s`, and `post_data_timeout = 0.25 s` after the first body byte. The client uses raw `asyncio` TCP sockets with explicit `Connection: close`, honors `Content-Length`, and incrementally parses responses lacking a length header via `json.JSONDecoder().raw_decode()`. Sign-aware sentinel tables (`SENTINELS_SIGNED_2B = {0x8000, 0x7FFF}`, `SENTINELS_UNSIGNED_2B = {0xFFFF}`, and 4-byte equivalents) ensure `0xFFFF` on signed `int16` registers (e.g. outdoor temperature) decodes to `-1` (`-0.1 °C`) rather than being discarded as missing.
 * **Priority & Coalescing**: Write commands (`write_parameter`) preempt the 60s background poll and coalesce concurrent writes to the same `(MI, MX, OX, OS)` register using last-write-wins semantics. HTTP `401`/`403` errors abort immediately without retry loops under the lock.
 * **Verified CAN Module IDs (`MI/MX`)**:
   * `01/00`: System controller (`SG`)
@@ -155,13 +155,13 @@ The database is stored at `data/telemetry.db` (`/app/data/telemetry.db` inside t
 ### Core Data & Analytics Engines
 
 * **Tiered Retention (`TelemetryDB.apply_retention()`)**: Full `60 s` resolution for `90 days`, daily compaction for days `90–730` into `15-minute` buckets (`ROUND(AVG(...), 2)` for analog values, `MAX(...)` for counters/phases/faults), deletion after `730 days`. `waermemenge_*`, `parameter_baseline`, `control_audit`, and `system_events` are retained indefinitely.
-* **Midnight Rollover & Counter-Reset Protection**: A guard window (`22:45–00:15` `Europe/Berlin`) prevents corruption from the boiler's early midnight rollover. `_extract_stable_day_plateaus()` detects mid-day boiler reboots, filters 1-poll bus glitches, requires 2-poll confirmation in live operation, and cross-checks sums against the physical VPT daily thermal integral.
+* **Midnight Rollover & Counter-Reset Protection**: A guard window (`22:45–00:14` `Europe/Berlin`, `minute < 15`) unconditionally drops transition polls in `_upsert_daily_energy_conn()` (even when no row exists yet) so an unrolled `00:00` value cannot latch via `MAX()` over a smaller next-day total; `_persist_day_energy_with_midnight_repair_conn()` and `import_wem_csv_exports()` self-heal existing rollover corruptions by exact value match against observed midnight samples. `_extract_stable_day_plateaus()` detects mid-day boiler reboots, filters 1-poll bus glitches, requires 2-poll confirmation in live operation, and cross-checks sums against the physical VPT daily thermal integral.
 * **Mode-Aware Water Pressure Guard (`pressure_guard.py`)**:
   * **Mode A (Heating / Idle)**: Optimal `1.50–1.85 bar`, Tolerance `1.86–2.10 bar`, Low/Refill `1.20–1.49 bar`, Elevated `2.11–2.35 bar`, Critical `< 1.20 bar` (`>= 3` consecutive samples, or immediately `< 0.85 bar`) or `> 2.35 bar`.
   * **Mode B (DHW Charging, `300 s` Cooldown, or Boiler `>= 55 °C`)**: Optimal `1.30–1.85 bar`, short 3-way valve suction impulses (`0.85–1.29 bar` for `<= 2` samples / `<= 120 s`) are classified as `switching_impulse` (`severity="ok"`) and trigger neither `P_CRIT_LOW` nor HTTP `503` on `/api/health`.
 * **Weather-Normalized Heating Efficiency Index (`kWh/K`)**: Shared helper `TelemetryDB._compute_daily_heating_efficiency()` computes `waermemenge_tag(Heizung) / max(2.0, T_room - avg_outdoor)` for completed `Europe/Berlin` calendar days. `GET /api/efficiency` uses an in-memory signature cache and returns `7d`/`30d`/`Season` KPIs (season starting September 1), monthly aggregations, and maintenance markers.
 * **Bus-Free Schedule Derivation (`schedule.py`)**: Reconstructs effective 15-minute weekly switching schedules for `hk1` and `ww` from 28 days of persisted telemetry (5-minute API cache, `0` extra bus reads).
-* **Full Telemetry Markdown Export (`exporter.py`)**: `GET /api/export?format=markdown` (optional `&fresh=1`) and `POST /api/poll` render a structured report tailored for pasting into AI chats: 4-bullet `Management Summary` (free of raw CAPI hex) plus 7 sections (operating modes, temperatures/hydraulics, burner/pumps, heating curve, energy & maintenance log, 45-register dump, SQLite history & cleaned `8h`/`24h`/`7d` pressure analytics).
+* **Full Telemetry Markdown Export (`exporter.py`)**: `GET /api/export?format=markdown` (optional `&fresh=1`) and `POST /api/poll` render a structured report tailored for pasting into AI chats: 4-bullet `Management Summary` (free of raw CAPI hex) plus 7 sections (operating modes, temperatures/hydraulics, burner/pumps, heating curve, energy & maintenance log, 45-register dump, SQLite history & cleaned `8h`/`24h`/`7d` pressure analytics, plus 4 DHW standby analytics rows in Section 7: `WW-Temperatur-Bandbreite`, `WW-Nachtverlust`, `WW-Ladezyklen`, and `WW-Wärmemenge`).
 
 ---
 
@@ -211,7 +211,7 @@ flowchart LR
 * **Transport & Application Hardening**:
   * Baseline security headers applied even on `HTTPException` (`CSP`, `X-Frame-Options: DENY`, `HSTS`, `Cache-Control: no-store` on `/api/*`).
   * All mutating `/api/*` routes enforce `Content-Type: application/json` (`HTTP 415`) and same-origin `Sec-Fetch-Site`/`Origin` checks (`HTTP 403`).
-  * Rate limits: `20 req/60 s` on `/api/control`, `/api/rollback`, and `/api/events`; `10 req/60 s` on `/api/push/test`; `10 s` cooldown on `POST /api/poll` and `GET /api/export?fresh=1`.
+  * Rate limits & capacity caps: `20 req/60 s` on `/api/control`, `/api/rollback`, `/api/events`, and `/api/push/subscribe` (`HTTP 429` + `Retry-After`, plus a hard cap of `MAX_ACTIVE_PUSH_SUBSCRIPTIONS = 32` active subscriptions in `db.py`); `10 req/60 s` on `/api/push/test`; `10 s` cooldown on `POST /api/poll` and `GET /api/export?fresh=1`.
   * Raw CAPI hex injection fields (`vg`/`raw_hex`) are rejected with `HTTP 400`.
 * **Alert Debouncing & Web Push (`alert_manager.py`, `push.py`)**: New faults/warnings are debounced for `180 s` (`ALERT_DEBOUNCE_SECONDS`); self-clearing boiler glitches are suppressed and logged as auto-cleared. Sustained unmuted alerts and recovery events are dispatched via W3C Web Push strictly to allowlisted browser push gateways (`web.push.apple.com`, `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `notify.windows.com`).
 
@@ -219,6 +219,6 @@ flowchart LR
 
 ## 7. Deployment, Container Hardening & Backup
 
-* **Hardened Container (`Dockerfile`, `docker-compose.yml`)**: `python:3.12-alpine` pinned by SHA-256 digest, runtime dependencies pinned in `requirements.txt`, non-root `appuser` (`UID 10001`), `read_only: true`, `/tmp` mounted as `32m` `noexec,nosuid` `tmpfs`, `cap_drop: [ALL]`, `no-new-privileges:true`, `mem_limit: 100m`, and `pids_limit: 100`.
+* **Hardened Multi-Stage Container & Supply Chain (`Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.github/dependabot.yml`)**: Multi-stage build pinned to `python:3.12.16-alpine@sha256:bc21b0346f531d55bcf3759f1f03df668fa0f0ba6bb1f5fa50f395f9dd680ea7` with `apk upgrade --no-cache` in both stages, exact runtime pins in `requirements.txt` installed via `pip install --no-cache-dir --no-deps` in the builder stage, `pip`/`ensurepip` stripped from the final runtime image, `.dockerignore` excluding `.env`/`data/`/`*.pem`/`*.db*`/`.git/`/`.venv/`/`tests/`/`scripts/`, and weekly grouped Dependabot minor/patch updates (`7d` cooldown). Runtime hardening: non-root `appuser` (`UID 10001`), `read_only: true`, `/tmp` mounted as `32m` `noexec,nosuid` `tmpfs`, `cap_drop: [ALL]`, `no-new-privileges:true`, `mem_limit: 100m`, and `pids_limit: 100`.
 * **Maintenance-Safe Docker `HEALTHCHECK` (`healthcheck.py`)**: Runs `python3 -m pwa_heizung.healthcheck` against `http://127.0.0.1:3000/api/health` every `30 s`. Both HTTP `200` and HTTP `503` with `db_ok === true` return exit code `0`, preventing scheduled boiler maintenance from marking the container `unhealthy`.
 * **Recommended Backup Pattern**: Take an atomic in-container SQLite snapshot via `sqlite3.Connection.backup()` and back it up encrypted together with `.env` and `data/vapid_private_key.pem` so Web Push subscriptions survive restores.
